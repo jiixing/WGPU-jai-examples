@@ -52,12 +52,22 @@ async function run() {
   // The program's pointers are 4 bytes in a wasm32 build and 8 in a wasm64 one; the host lays out structs to match.
   const pointerBytes = pointerSize(new Uint8Array(bytes));
   const host = createWebGPUHost({ canvas, output, pointerBytes, onSurface: surface => { if (surface) { state.state = "running"; say("Running"); } } });
+  // The generated host caches the canvas size until host.resize(), which also queues a canvas
+  // event the Input module treats as QUIT. Read the live canvas size instead so resize works.
+  host.functions.jai_canvas_size = ([widthPtr, heightPtr], memory) => {
+    const view = new DataView(memory.buffer);
+    view.setUint32(Number(widthPtr), canvas.width, true);
+    view.setUint32(Number(heightPtr), canvas.height, true);
+  };
   attachCanvasInput(canvas, event => host.input(event));
   // Sound starts at the first click or key. Multiplayer goes over WebSocket: a browser has no UDP.
   Object.assign(host.functions, createAudioHost().functions, createWebSocketHost().functions);
   canvas.focus();
 
-  const program = await instantiateProgram(bytes, { host, output, assets: { base: "./" }, args: [file] });
+  // Assets are fetched relative to this page's URL, so serving the build output under any path
+  // works without hard-coding the deployment directory.
+  const assetBase = new URL("./", document.baseURI).href;
+  const program = await instantiateProgram(bytes, { host, output, assets: { base: assetBase }, args: [file] });
   const { exitCode } = await program.run();
 
   state.state = "exited";

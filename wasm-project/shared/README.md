@@ -31,6 +31,12 @@ The shared `loader.mjs` expects the page to provide:
 - `<body data-wasm="<name>.wasm">`
 - `<script type="module" src="./loader.mjs"></script>`
 
+It also overrides the generated host's `jai_canvas_size` with the live canvas dimensions so
+`webgpu_canvas_size()` follows page resizes without queueing the host's resize event.
+
+Asset fetches use `credentials: "same-origin"` and follow redirects so GitHub Codespaces
+port-forwarded pages can authenticate relative asset requests with their normal browser session.
+
 ## Refreshing the shared files
 
 When upgrading Jacket, rebuild an example and sync its generated host files

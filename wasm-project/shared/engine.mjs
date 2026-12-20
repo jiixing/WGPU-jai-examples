@@ -186,7 +186,9 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
 // Extensions/Assets in the browser: `jai_asset_fetch` resolves to a handle (0 when the path is
 // refused or the fetch fails), `jai_asset_size` and `jai_asset_take` hand its bytes over once.
 export function assetFunctions({ base, limit = 16 * 1024 * 1024 }, view, address) {
-  const root = new URL(base, globalThis.location?.href);
+  // Resolve the relative asset base against the page's document URL, not the script URL.
+  const page = globalThis.document?.baseURI ?? globalThis.location?.href;
+  const root = new URL(base, page);
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError("assets.limit must be a byte count.");
   const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -199,7 +201,9 @@ export function assetFunctions({ base, limit = 16 * 1024 * 1024 }, view, address
     const url = new URL(path, root);
     if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return 0;
     try {
-      const response = await fetch(url, { credentials: "omit", redirect: "error" });
+      // Keep same-origin credentials and follow redirects: GitHub Codespaces port forwarding
+      // authenticates asset requests with the browser's same-origin cookie and may redirect.
+      const response = await fetch(url, { credentials: "same-origin", redirect: "follow" });
       if (!response.ok) return 0;
       const declared = Number(response.headers.get("content-length") ?? 0);
       if (declared > limit) return 0;

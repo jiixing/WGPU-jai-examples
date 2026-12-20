@@ -7,7 +7,8 @@ ordered pointer input, wheel zoom and a `depth24plus` depth buffer resolve the m
 self-occlusion.
 
 The windowed entry point uses [Example_Support](../../modules/Example_Support/module.jai)
-for native window and device setup. The frame loop and scene updates are in the example.
+for native window and device setup. The same `main.jai` also has a `#if OS == .WASM` browser
+path, so the native and browser builds share the scene, model loader, camera, and input adapters.
 
 ## Layout
 
@@ -72,6 +73,30 @@ jaic -import_dir modules examples/phong-reflection/smoke.jai -exe .build/phong_s
 ```
 
 Run the smoke from the repository root to exercise executable-relative asset lookup.
+
+### Browser WebAssembly build
+
+The browser version uses the same `main.jai`, `phong.jai`, `model.jai`, `camera.jai`, and
+`input.jai` as the native example, with a `#if OS == .WASM` browser setup path. Jacket's `web`
+target packages the WebAssembly module with the browser WebGPU host, and the build stages
+`assets/phong/teapot.obj` under the output directory for `load_asset("assets/phong/teapot.obj")`.
+The shared non-generated host modules are copied from
+[wasm-project/shared](../../wasm-project/shared/README.md).
+
+From the repository root:
+
+```sh
+./wasm-project/phong-reflection/build.sh
+python3 -m http.server -d wasm-project/phong-reflection/target/out/web/debug
+```
+
+Open `http://localhost:8000`. The project page is
+[index.html](../../wasm-project/phong-reflection/index.html), and the build entry point is
+[build.sh](../../wasm-project/phong-reflection/build.sh). It requires Jacket 0.47.0, LLD, and a
+browser with WebGPU and WebAssembly JSPI. Browser input uses the shared `canvas_input.mjs` and
+stdlib `Input` canvas events: left drag orbits, Shift + left or middle drag pans, the wheel zooms,
+and Escape exits. Primary touch/pen follows the primary pointer; native Windows ordered touch/pen
+capture behavior remains unchanged.
 
 Controls:
 
