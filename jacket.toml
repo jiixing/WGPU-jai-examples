@@ -1,5 +1,5 @@
 [toolchain]
-version = "0.45.0"
+version = "0.47.0"
 
 [dependencies]
 Microui-Jai = { git = "max3a3/Microui-Jai", rev = "7e84f70", min-release-age = "0" }
