@@ -200,7 +200,7 @@ write :: (root: *Root, mutable: $M/Mutable, values: [] M.T) -> bool {
     native_buffer := cast(WGPUBuffer) record.payload;
 
     if storage_layout_is_direct(*layout, size_of(M.T)) && buffer.byte_size == cast(u64) (values.count * size_of(M.T)) {
-        wgpuQueueWriteBuffer(root.queue, native_buffer, 0, values.data, buffer.byte_size);
+        wgpuQueueWriteBuffer(root.queue, native_buffer, 0, values.data, cast(Native_Size) buffer.byte_size);
         return true;
     }
 
@@ -208,7 +208,7 @@ write :: (root: *Root, mutable: $M/Mutable, values: [] M.T) -> bool {
 
     defer array_free(packed);
 
-    wgpuQueueWriteBuffer(root.queue, native_buffer, 0, packed.data, buffer.byte_size);
+    wgpuQueueWriteBuffer(root.queue, native_buffer, 0, packed.data, cast(Native_Size) buffer.byte_size);
 
     return true;
 }

@@ -158,7 +158,7 @@ createBindGroups :: (root: *Root, pipeline: Bound_Render_Pipeline, entries: [] N
         desc: WGPUBindGroupDescriptor;
         desc.label = to_string_view("TypeGPU reflected bind group");
         desc.layout = reflected.native_layout;
-        desc.entryCount = cast(u64) reflected.binding_count;
+        desc.entryCount = cast(Native_Size) reflected.binding_count;
         desc.entries = native_entries.data;
 
         group_record, reserved := root_reserve(root, .BIND_GROUP, reflected_bind_group_cleanup);

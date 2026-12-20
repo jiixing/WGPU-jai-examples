@@ -189,7 +189,7 @@ compute_build_pipeline :: (device: WGPUDevice, source: string, entry: string,
     defer wgpuShaderModuleRelease(module);
 
     layout_desc: WGPUPipelineLayoutDescriptor;
-    layout_desc.bindGroupLayoutCount = cast(u64) group_layouts.count;
+    layout_desc.bindGroupLayoutCount = cast(Native_Size) group_layouts.count;
     layout_desc.bindGroupLayouts = group_layouts.data;
     layout := wgpuDeviceCreatePipelineLayout(device, *layout_desc);
     if !layout return null;

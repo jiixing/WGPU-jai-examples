@@ -1,7 +1,8 @@
-// What a native canvas context needs. The window, surface and adapter are borrowed; the device
-// comes from the root. `format` may be left Undefined to use the same non-sRGB preference as the
-// earlier milestones. `alpha_mode` defaults to Auto; an advertised preference is selected when
-// available and retained for surface-capability recovery.
+// What a canvas context needs. The window, surface and adapter are borrowed; the device comes from
+// the root. The browser has one canvas and no native window handle, so `window` is ignored there.
+// `format` may be left Undefined to use the same non-sRGB preference as the earlier milestones.
+// `alpha_mode` defaults to Auto; an advertised preference is selected when available and retained
+// for surface-capability recovery.
 Context_Options :: struct {
     window: Window_Type;
     surface: WGPUSurface;
@@ -46,7 +47,7 @@ Context_Size_Status :: enum {
 
 // One stage of the surface acquisition mapping is in `canvas_surface.jai`.
 
-// Configures a native canvas context for `root`.
+// Configures a canvas context for `root`.
 //
 // The window, surface and adapter stay application-owned. The context validates that the surface
 // can be a render attachment, chooses and exposes the configured format, and configures the
@@ -55,7 +56,12 @@ Context_Size_Status :: enum {
 configureContext :: (root: *Root, options: Context_Options) -> canvas: Canvas_Context, success: bool {
     if !root_open(root) return .{}, false;
 
-    if options.window == INVALID_WINDOW || !options.surface || !options.adapter {
+    window_ok := true;
+    #if OS != .WASM {
+        window_ok = options.window != INVALID_WINDOW;
+    }
+
+    if !window_ok || !options.surface || !options.adapter {
         log_error("TypeGPU: configureContext needs a window, surface and adapter");
         return .{}, false;
     }
@@ -102,7 +108,7 @@ configureContext :: (root: *Root, options: Context_Options) -> canvas: Canvas_Co
     state.present_mode = select_present_mode(caps);
     state.alpha_preference = options.alpha_mode;
     state.alpha_mode = selectAlphaMode(caps, state.alpha_preference);
-    state.width, state.height = webgpu_window_size(options.window);
+    state.width, state.height = canvas_drawable_size(options.window);
 
     record, reserved := root_reserve(root, .CANVAS, canvas_record_cleanup);
 
@@ -189,7 +195,7 @@ contextRefreshSize :: (canvas: *Canvas_Context, root: *Root) -> width: s32, heig
         return 0, 0, .REBUILD_REQUIRED;
     }
 
-    width, height = webgpu_window_size(state.window);
+    width, height = canvas_drawable_size(state.window);
 
     if width <= 0 || height <= 0 {
         state.width = width;
@@ -315,7 +321,7 @@ canvasDrawFrame :: (canvas: *Canvas_Context, submit: Canvas_Frame_Submitter, use
     submitted := submit(view, userdata);
     presented: WGPUStatus = .Success;
 
-    if submitted presented = wgpuSurfacePresent(canvas_state.surface);
+    if submitted presented = canvas_present(canvas_state.surface);
 
     wgpuTextureViewRelease(view);
     wgpuTextureRelease(frame.texture);
@@ -336,6 +342,26 @@ canvasDrawFrame :: (canvas: *Canvas_Context, submit: Canvas_Frame_Submitter, use
 }
 
 #scope_module
+
+// Reads the drawable size from the native window or, in the browser, the page canvas.
+canvas_drawable_size :: (window: Window_Type) -> width: s32, height: s32 {
+    #if OS == .WASM {
+        return webgpu_canvas_size();
+    } else {
+        return webgpu_window_size(window);
+    }
+}
+
+// Presents a frame. The browser waits for the page's next animation frame through JSPI so the
+// program does not spin; native surfaces present directly.
+canvas_present :: (surface: WGPUSurface) -> WGPUStatus {
+    #if OS == .WASM {
+        webgpu_present(surface);
+        return .Success;
+    } else {
+        return wgpuSurfacePresent(surface);
+    }
+}
 
 // Resolves a context handle to root-owned state, validating the root and record first.
 contextState :: (canvas: *Canvas_Context) -> *Canvas_State {

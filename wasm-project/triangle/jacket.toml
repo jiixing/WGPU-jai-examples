@@ -2,5 +2,5 @@
 version = "0.47.0"
 
 [project]
-entry = "main.jai"
+entry = "../../examples/triangle/main.jai"
 import-path = ["../../modules"]

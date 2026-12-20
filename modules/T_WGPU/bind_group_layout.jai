@@ -136,6 +136,10 @@ bindGroupLayout :: (root: *Root, bindings: [] Uniform_Binding) -> layout: Shared
             }
         }
 
+        // The C API uses `BindingNotUsed` (zero) for the three unused layout members. Jai struct
+        // defaults set their enum fields to `Undefined` instead, so clear the entry explicitly.
+        memset(*native_entries[index], 0, size_of(WGPUBindGroupLayoutEntry));
+
         native_entries[index].binding = cast(u32) index;
         native_entries[index].visibility = binding.visibility;
 
@@ -182,7 +186,7 @@ bindGroupLayout :: (root: *Root, bindings: [] Uniform_Binding) -> layout: Shared
 
     desc: WGPUBindGroupLayoutDescriptor;
     desc.label = to_string_view("TypeGPU shared bind group layout");
-    desc.entryCount = cast(u64) bindings.count;
+    desc.entryCount = cast(Native_Size) bindings.count;
     desc.entries = native_entries.data;
 
     start := root_checkpoint(root);

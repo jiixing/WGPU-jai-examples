@@ -285,7 +285,7 @@ createBindGroup :: (root: *Root, layout: Shared_Bind_Group_Layout, entries: [] N
     group_desc: WGPUBindGroupDescriptor;
     group_desc.label = to_string_view("TypeGPU shared bind group");
     group_desc.layout = layout.native_layout;
-    group_desc.entryCount = cast(u64) layout.binding_count;
+    group_desc.entryCount = cast(Native_Size) layout.binding_count;
     group_desc.entries = native_entries.data;
 
     start := root_checkpoint(root);

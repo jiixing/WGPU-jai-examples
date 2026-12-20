@@ -49,9 +49,9 @@ jaic -import_dir modules examples/triangle/smoke.jai -exe .build/triangle_smoke.
 
 ### Browser WebAssembly build
 
-The browser version uses Jacket's `web` target, which packages the WebAssembly module with the
-browser WebGPU host. It draws the same RGB triangle directly to the page canvas; the native
-windowed entry point above is not a WASI program.
+The browser version uses the same `main.jai` and shared `triangle.jai` as the native example,
+with a `#if OS == .WASM` browser setup path. Jacket's `web` target packages the WebAssembly module
+with the browser WebGPU host, and the triangle draws directly to the page canvas.
 
 From the repository root:
 
@@ -62,7 +62,9 @@ python3 -m http.server -d wasm-project/triangle/target/out/web/debug
 
 Open `http://localhost:8000`. The project page is [index.html](../../wasm-project/triangle/index.html),
 and the build entry point is [build.sh](../../wasm-project/triangle/build.sh). It requires Jacket
-0.47.0, LLD, and a browser with WebGPU and WebAssembly JSPI.
+0.47.0, LLD, and a browser with WebGPU and WebAssembly JSPI. The build copies the shared non-generated
+browser host modules from [wasm-project/shared](../../wasm-project/shared/README.md) into the output
+directory; refresh them after a Jacket upgrade with `./wasm-project/shared/sync.sh`.
 
 `triangle_smoke.exe` runs 61 checks (62 with `--png`) and exits 0 or 1:
 

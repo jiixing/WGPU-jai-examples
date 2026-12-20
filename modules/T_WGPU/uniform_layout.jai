@@ -288,11 +288,6 @@ uniformRecordMatchesInfo :: (record: Uniform_Record, info: *Type_Info) -> bool {
 
     struct_info := cast(*Type_Info_Struct) info;
 
-    if struct_info.status_flags & .INCOMPLETE {
-        log_error("TypeGPU: the uniform record '%' host type is incomplete", record.name);
-        return false;
-    }
-
     stored: s64;
 
     for member: struct_info.members {

@@ -9,5 +9,10 @@ jacket build --target web
 output_dir="$project_dir/target/out/web/debug"
 cp index.html "$output_dir/index.html"
 
+shared_dir="$project_dir/../shared"
+for file in loader.mjs engine.mjs aot_host.mjs wasi_host.mjs wasm_imports.mjs canvas_input.mjs audio_host.mjs websocket_host.mjs; do
+    cp "$shared_dir/$file" "$output_dir/$file"
+done
+
 printf 'Built WebAssembly site: %s\n' "$output_dir"
 printf 'Serve it with: python3 -m http.server -d "%s"\n' "$output_dir"

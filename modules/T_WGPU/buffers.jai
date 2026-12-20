@@ -189,7 +189,7 @@ write :: (root: *Root, uniform: $U/Typed_Uniform, value: U.T) -> bool {
         byte_count = cast(u64) uniform.record.stride;
     }
 
-    wgpuQueueWriteBuffer(root.queue, cast(WGPUBuffer) record.payload, 0, data, byte_count);
+    wgpuQueueWriteBuffer(root.queue, cast(WGPUBuffer) record.payload, 0, data, cast(Native_Size) byte_count);
 
     return true;
 }
@@ -227,7 +227,7 @@ write :: (root: *Root, buffer: Buffer, value: $T) -> bool {
         return false;
     }
 
-    wgpuQueueWriteBuffer(root.queue, cast(WGPUBuffer) record.payload, 0, *value, cast(u64) size_of(T));
+    wgpuQueueWriteBuffer(root.queue, cast(WGPUBuffer) record.payload, 0, *value, cast(Native_Size) size_of(T));
 
     return true;
 }
@@ -358,7 +358,7 @@ buffer_create_bytes :: (root: *Root, schema: Schema, data: *void, byte_size: u64
 
     if !success return .{}, false;
 
-    wgpuQueueWriteBuffer(root.queue, buffer.native_buffer, 0, data, byte_size);
+    wgpuQueueWriteBuffer(root.queue, buffer.native_buffer, 0, data, cast(Native_Size) byte_size);
 
     return buffer, true;
 }

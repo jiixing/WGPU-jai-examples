@@ -125,7 +125,7 @@ writeTextureLayer :: (root: *Root, texture: Texture, pixels: [] u8, layer: u32) 
         depthOrArrayLayers = 1,
     };
 
-    wgpuQueueWriteTexture(root.queue, *destination, pixels.data, total, *layout, *size);
+    wgpuQueueWriteTexture(root.queue, *destination, pixels.data, cast(Native_Size) total, *layout, *size);
 
     return true;
 }

@@ -122,11 +122,6 @@ reflected_struct_preflight :: (info: *Type_Info, kind: string) -> struct_info: *
         return null, false;
     }
 
-    if result.status_flags & .INCOMPLETE {
-        log_error("TypeGPU: the % type '%' is incomplete", kind, result.name);
-        return null, false;
-    }
-
     return result, true;
 }
 
