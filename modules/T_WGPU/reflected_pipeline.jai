@@ -37,7 +37,18 @@ createReflectedRenderPipeline :: (root: *Root, shader: WGSL_Reflection, options:
         return .{}, false;
     }
 
-    lowered, lowered_ok := lower_vertex_input_geometry(options.inputs);
+    // An entry that declares no @location inputs (a fullscreen triangle from
+    // @builtin(vertex_index), for example) needs no selection; any declared
+    // location still requires a matching host attribute below.
+    lowered: Lowered_Vertex_Inputs;
+    lowered_ok := true;
+
+    if options.inputs.count > 0 {
+        lowered, lowered_ok = lower_vertex_input_geometry(options.inputs);
+    } else if selected.vertex_input_count > 0 {
+        log_error("TypeGPU: the selected vertex entry needs location %, but the pipeline declares no vertex inputs", selected.vertex_inputs[0].location);
+        return .{}, false;
+    }
 
     defer {
         array_free(lowered.attributes);
@@ -212,6 +223,7 @@ reflected_create_group_layout :: (root: *Root, shader: WGSL_Reflection, group_in
 
     for index: 0..group.binding_count - 1 {
         binding := group.bindings[index];
+        memset(*native_entries[index], 0, size_of(WGPUBindGroupLayoutEntry));
         native_entries[index].binding = binding.binding;
         native_entries[index].visibility = binding.visibility;
         native_entries[index].buffer.type = .Uniform;
@@ -221,7 +233,7 @@ reflected_create_group_layout :: (root: *Root, shader: WGSL_Reflection, group_in
 
     desc: WGPUBindGroupLayoutDescriptor;
     desc.label = to_string_view("TypeGPU reflected bind group layout");
-    desc.entryCount = cast(u64) group.binding_count;
+    desc.entryCount = cast(Native_Size) group.binding_count;
     if group.binding_count > 0 desc.entries = native_entries.data;
 
     layout_start := root_checkpoint(root);

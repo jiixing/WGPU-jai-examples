@@ -29,6 +29,7 @@ Bind_Group_Entry :: struct {
     min_size: u64;
     buffer_kind: Bind_Buffer_Kind = .UNIFORM;
     resource_kind: Bind_Resource_Kind = .BUFFER;
+    texture_sample_type: WGPUTextureSampleType = .Float;
 }
 
 Bind_Group_Layout :: struct {
@@ -67,7 +68,7 @@ init_engine_layouts :: (layouts: *Engine_Layouts, gpu: *GPU_Context) -> bool {
         return false;
     }
 
-    labels: [3] string = .[ "ogpu engine layout", "ogpu time layout", "ogpu empty layout" ];
+    labels: [3] string = .["ogpu engine layout", "ogpu time layout", "ogpu empty layout"];
 
     engine_entries: [2] WGPUBindGroupLayoutEntry;
     engine_entries[0].binding = 0;
@@ -254,7 +255,7 @@ create_user_layout :: (device: WGPUDevice, entries: [] Bind_Group_Entry) -> WGPU
         if entry.resource_kind == .SAMPLER {
             native.sampler.type = .Filtering;
         } else if entry.resource_kind == .TEXTURE_2D {
-            native.texture.sampleType = .Float;
+            native.texture.sampleType = entry.texture_sample_type;
             native.texture.viewDimension = ._2D;
         } else {
             if entry.buffer_kind == .STORAGE_READ native.buffer.type = .ReadOnlyStorage;
@@ -277,8 +278,9 @@ bind_group_layout_key :: (group: u32, entries: [] Bind_Group_Entry) -> string {
     print_to_builder(*builder, "g%:", group);
 
     for entry: entries {
-        print_to_builder(*builder, "b%:%:%:%:%:;", entry.binding, cast(u32) entry.visibility,
-                         entry.min_size, cast(u32) entry.buffer_kind, cast(u32) entry.resource_kind);
+        print_to_builder(*builder, "b%:%:%:%:%:%:;", entry.binding, cast(u32) entry.visibility,
+                         entry.min_size, cast(u32) entry.buffer_kind, cast(u32) entry.resource_kind,
+                         cast(u32) entry.texture_sample_type);
     }
 
     return builder_to_string(*builder);

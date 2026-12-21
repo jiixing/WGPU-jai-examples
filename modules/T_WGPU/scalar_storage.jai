@@ -98,7 +98,7 @@ write :: (root: *Root, storage: $S/Scalar_Storage, values: [] S.T) -> bool {
         return false;
     }
 
-    wgpuQueueWriteBuffer(root.queue, cast(WGPUBuffer) record.payload, 0, values.data, buffer.byte_size);
+    wgpuQueueWriteBuffer(root.queue, cast(WGPUBuffer) record.payload, 0, values.data, cast(Native_Size) buffer.byte_size);
     return true;
 }
 

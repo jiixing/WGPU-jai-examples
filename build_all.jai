@@ -18,9 +18,11 @@ EXAMPLES :: string.[
     "metals",
     "ogpu-culling",
     "ogpu-instance",
+    "ogpu-msdftext",
     "ogpu-raycasting",
     "ogpu-scenegraph",
     "ogpu-skinning",
+    "ogpu-stencil",
     "ogpu-transparency",
     "phong-reflection",
     "picking-cabinet",
@@ -28,6 +30,7 @@ EXAMPLES :: string.[
     "render-bundle",
     "stencil",
     "triangle",
+    "ui-example",
 ];
 
 #run build_all();

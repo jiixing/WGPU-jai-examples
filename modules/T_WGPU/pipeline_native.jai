@@ -74,6 +74,11 @@ build_render_pipeline :: (root: *Root, prepared: Prepared_Render_Pipeline) -> WG
         return null;
     }
 
+    if options.targets.alpha_blend && (options.depth_only || options.stencil_only) {
+        log_error("TypeGPU: alpha blending needs a colour target");
+        return null;
+    }
+
     vertex_module: WGPUShaderModule;
     fragment_module: WGPUShaderModule;
     defer {
@@ -105,7 +110,7 @@ build_render_pipeline :: (root: *Root, prepared: Prepared_Render_Pipeline) -> WG
     }
 
     layout_desc: WGPUPipelineLayoutDescriptor;
-    layout_desc.bindGroupLayoutCount = cast(u64) options.bind_group_layouts.count;
+    layout_desc.bindGroupLayoutCount = cast(Native_Size) options.bind_group_layouts.count;
     layout_desc.bindGroupLayouts = options.bind_group_layouts.data;
     layout := wgpuDeviceCreatePipelineLayout(root.device, *layout_desc);
     if !layout return null;
@@ -122,7 +127,7 @@ build_render_pipeline :: (root: *Root, prepared: Prepared_Render_Pipeline) -> WG
 
             streams[index].stepMode = stream.layout.step_mode;
             streams[index].arrayStride = stream.stride;
-            streams[index].attributeCount = cast(u64) stream.attribute_count;
+            streams[index].attributeCount = cast(Native_Size) stream.attribute_count;
             streams[index].attributes = prepared.input_attributes.data + stream.attribute_start;
         }
     } else if options.vertex_streams.count > 0 {
@@ -131,23 +136,33 @@ build_render_pipeline :: (root: *Root, prepared: Prepared_Render_Pipeline) -> WG
         for stream, index: options.vertex_streams {
             streams[index].stepMode = stream.step_mode;
             streams[index].arrayStride = stream.stride;
-            streams[index].attributeCount = cast(u64) stream.attributes.count;
+            streams[index].attributeCount = cast(Native_Size) stream.attributes.count;
             streams[index].attributes = stream.attributes.data;
         }
     } else if options.attribs.attributes.count > 0 {
         array_resize(*streams, 1);
         streams[0].stepMode = .Vertex;
         streams[0].arrayStride = cast(u64) options.attribs.schema.stride;
-        streams[0].attributeCount = cast(u64) options.attribs.attributes.count;
+        streams[0].attributeCount = cast(Native_Size) options.attribs.attributes.count;
         streams[0].attributes = options.attribs.attributes.data;
     }
 
     // Location 0 always exists; a defined location-1 format lowers the second target after it, in
-    // order, with the same independent write mask and no blending.
+    // order, with the same independent write mask. Neither target blends unless `alpha_blend` asks
+    // for straight-alpha blending on target 0.
     targets: [2] WGPUColorTargetState;
     targets[0].format = options.targets.format;
     targets[0].writeMask = .All;
-    target_count: u64 = 1;
+    target_count: Native_Size = 1;
+
+    alpha_blend_state: WGPUBlendState;
+    if options.targets.alpha_blend {
+        alpha_blend_state = .{
+            color = .{ operation = .Add, srcFactor = .SrcAlpha, dstFactor = .OneMinusSrcAlpha },
+            alpha = .{ operation = .Add, srcFactor = .One, dstFactor = .OneMinusSrcAlpha },
+        };
+        targets[0].blend = *alpha_blend_state;
+    }
 
     if options.targets.id_format != .Undefined {
         targets[1].format = options.targets.id_format;
@@ -170,7 +185,7 @@ build_render_pipeline :: (root: *Root, prepared: Prepared_Render_Pipeline) -> WG
     fragment.entryPoint = to_string_view(options.fragment.entry_point);
 
     if fragment_constants.count > 0 {
-        fragment.constantCount = cast(u64) fragment_constants.count;
+        fragment.constantCount = cast(Native_Size) fragment_constants.count;
         fragment.constants = fragment_constants.data;
     }
 
@@ -187,13 +202,13 @@ build_render_pipeline :: (root: *Root, prepared: Prepared_Render_Pipeline) -> WG
     desc.vertex.entryPoint = to_string_view(options.vertex.entry_point);
 
     if vertex_constants.count > 0 {
-        desc.vertex.constantCount = cast(u64) vertex_constants.count;
+        desc.vertex.constantCount = cast(Native_Size) vertex_constants.count;
         desc.vertex.constants = vertex_constants.data;
     }
 
     // A vertex stage without attributes takes no vertex stream at all.
     if streams.count > 0 {
-        desc.vertex.bufferCount = cast(u64) streams.count;
+        desc.vertex.bufferCount = cast(Native_Size) streams.count;
         desc.vertex.buffers = streams.data;
     }
 

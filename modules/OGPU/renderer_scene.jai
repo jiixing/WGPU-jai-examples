@@ -5,8 +5,15 @@
 // prepared and before the render pass begins, so a compute pass (picking) can finish and make its
 // writes visible to the vertex stage in the same submission. A failed callback discards the frame
 // without submitting or presenting.
+//
+// A caller may also supply a post-render callback. It runs on the same encoder after the scene
+// pass has ended (the pass is finished, its color view still borrowed by the caller) and before
+// the encoder is finished, so an overlay pass (for example a MicroUI pane loaded over the
+// scene) can encode into the one submission. It shares the pre-render callback's userdata. A
+// failed callback discards the frame without submitting or presenting.
 
 Pre_Render_Callback :: #type (encoder: WGPUCommandEncoder, userdata: *void) -> bool;
+Post_Render_Callback :: #type (encoder: WGPUCommandEncoder, color_view: WGPUTextureView, width, height: s32, userdata: *void) -> bool;
 
 // Refreshes the cameras/scene, prepares the queue and uploads uniforms. Returns the pass camera slot.
 renderer_prepare_scene :: (renderer: *Renderer, scene: *Transform, camera: *Camera,
@@ -99,11 +106,7 @@ renderer_encode_scene_pass :: (renderer: *Renderer, encoder: WGPUCommandEncoder,
     pass_desc.colorAttachmentCount = 1;
     pass_desc.colorAttachments = *color;
 
-    if depth_view {
-        depth.view = depth_view;
-        depth.depthLoadOp = .Clear;
-        depth.depthStoreOp = .Store;
-        depth.depthClearValue = 1.0;
+    if renderer_depth_attachment(renderer, depth_view, *depth) {
         pass_desc.depthStencilAttachment = *depth;
     }
 
@@ -126,6 +129,8 @@ renderer_encode_scene_pass :: (renderer: *Renderer, encoder: WGPUCommandEncoder,
     group2_set: bool;
     geometry_set: bool;
     index_set: bool;
+    bound_stencil_ref: u32;
+    pass_has_stencil := depth_view && texture_format_has_stencil(renderer.depth_format);
 
     for draw: renderer.prepared {
         mesh := draw.mesh;
@@ -139,6 +144,14 @@ renderer_encode_scene_pass :: (renderer: *Renderer, encoder: WGPUCommandEncoder,
             group2_set = false;
             geometry_set = false;
             index_set = false;
+        }
+
+        // A pass starts at reference 0; stencil meshes re-aim it per draw so
+        // one cached pipeline serves every reference value.
+        if pass_has_stencil && mesh_state_has_stencil(mesh.state) &&
+           mesh.stencil_ref != bound_stencil_ref {
+            wgpuRenderPassEncoderSetStencilReference(pass, mesh.stencil_ref);
+            bound_stencil_ref = mesh.stencil_ref;
         }
 
         group0 := renderer.engine_layouts.empty_group;
@@ -218,7 +231,8 @@ renderer_encode_scene_pass :: (renderer: *Renderer, encoder: WGPUCommandEncoder,
 // opens one pass, submits once and does not present.
 renderer_render_scene :: (renderer: *Renderer, scene: *Transform, camera: *Camera,
                           target: *Offscreen_Target, pre_render: Pre_Render_Callback = null,
-                          userdata: *void = null, frustum_cull := true) -> Render_Status {
+                          userdata: *void = null, frustum_cull := true,
+                          post_render: Post_Render_Callback = null) -> Render_Status {
     if renderer.device_lost return .DEVICE_LOST;
     if !renderer.alive || !gpu_context_live(*renderer.gpu) return .FAILED;
     if !target || !target.view return .FAILED;
@@ -247,7 +261,7 @@ renderer_render_scene :: (renderer: *Renderer, scene: *Transform, camera: *Camer
 
     if !renderer_record_scene(renderer, encoder, target.view, renderer.depth_view, target.width,
                               target.height, scene, camera, pass_info, pre_render, userdata,
-                              frustum_cull) {
+                              frustum_cull, post_render) {
         return .FAILED;
     }
 
@@ -271,7 +285,7 @@ renderer_render_scene :: (renderer: *Renderer, scene: *Transform, camera: *Camer
 // One surface frame: refresh/acquire, render the scene in one pass, submit once and present once.
 renderer_frame :: (renderer: *Renderer, scene: *Transform, camera: *Camera,
                    pre_render: Pre_Render_Callback = null, userdata: *void = null,
-                   frustum_cull := true) -> Render_Status {
+                   frustum_cull := true, post_render: Post_Render_Callback = null) -> Render_Status {
     if renderer.device_lost return .DEVICE_LOST;
     if !renderer.alive || !gpu_context_live(*renderer.gpu) return .FAILED;
     if !renderer.has_surface return .FAILED;
@@ -312,7 +326,8 @@ renderer_frame :: (renderer: *Renderer, scene: *Transform, camera: *Camera,
     defer wgpuCommandEncoderRelease(encoder);
 
     if !renderer_record_scene(renderer, encoder, view, renderer.depth_view, width, height, scene,
-                              camera, pass_info, pre_render, userdata, frustum_cull) {
+                              camera, pass_info, pre_render, userdata, frustum_cull,
+                              post_render) {
         return .FAILED;
     }
 
@@ -338,12 +353,13 @@ renderer_frame :: (renderer: *Renderer, scene: *Transform, camera: *Camera,
 #scope_file
 
 // Shared frame recording for surface and offscreen targets: reset camera slots, prepare the scene
-// and its uniforms, run the optional pre-render callback, encode the pass and flush pending writes.
+// and its uniforms, run the optional pre-render callback, encode the pass, flush pending writes,
+// then run the optional post-render callback on the still-open encoder.
 renderer_record_scene :: (renderer: *Renderer, encoder: WGPUCommandEncoder,
                           color_view, depth_view: WGPUTextureView, width, height: s32,
                           scene: *Transform, camera: *Camera, pass_info: Render_Pass_Info,
                           pre_render: Pre_Render_Callback, userdata: *void,
-                          frustum_cull := true) -> bool {
+                          frustum_cull := true, post_render: Post_Render_Callback = null) -> bool {
     reset(*renderer.per_draw);
 
     camera_offset, prepared := renderer_prepare_scene(renderer, scene, camera, width, height,
@@ -362,6 +378,13 @@ renderer_record_scene :: (renderer: *Renderer, encoder: WGPUCommandEncoder,
                                    camera_offset) return false;
 
     flush(*renderer.per_draw);
+
+    if post_render {
+        if !post_render(encoder, color_view, width, height, userdata) {
+            log_error("OGPU: the post-render callback failed");
+            return false;
+        }
+    }
 
     return true;
 }

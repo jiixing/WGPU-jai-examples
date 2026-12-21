@@ -21,6 +21,9 @@ Get-ChildItem -LiteralPath $modulesRoot -Directory | ForEach-Object {
     $moduleDir = $_.FullName
     $moduleName = $_.Name
 
+    # Third-party module: single-file layout is upstream's, exempt per AGENTS.md.
+    if ($moduleName -eq 'Microui-Jai') { return }
+
     Get-ChildItem -LiteralPath $moduleDir -Filter '*.jai' -File | ForEach-Object {
         $lineCount = @(Get-Content -LiteralPath $_.FullName).Count
 

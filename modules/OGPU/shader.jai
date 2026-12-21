@@ -29,6 +29,7 @@ Shader_User_Binding :: struct {
     visibility: WGPUShaderStage;
     buffer_kind: Bind_Buffer_Kind;
     resource_kind: Bind_Resource_Kind;
+    texture_sample_type: WGPUTextureSampleType = .Float;
     min_size: u64;
     storage_stride: u64;
 }
@@ -78,7 +79,9 @@ init_shader :: (shader: *Shader, gpu: *GPU_Context, options: Shader_Options) -> 
 
     shader.* = .{};
     success: bool;
-    defer { if !success destroy_shader(shader); }
+    defer {
+        if !success destroy_shader(shader);
+    }
 
     shader.label = copy_string(options.label);
     shader.device = gpu.device;
@@ -99,7 +102,9 @@ init_shader :: (shader: *Shader, gpu: *GPU_Context, options: Shader_Options) -> 
         engine_source = cast(string) engine_bytes;
     }
 
-    defer { if engine_bytes.data array_free(engine_bytes); }
+    defer {
+        if engine_bytes.data array_free(engine_bytes);
+    }
 
     combined := compose_shader_source(options.code, engine_source);
     defer free(combined);
@@ -184,6 +189,7 @@ init_shader :: (shader: *Shader, gpu: *GPU_Context, options: Shader_Options) -> 
                 min_size = binding.min_size,
                 buffer_kind = binding.buffer_kind,
                 resource_kind = binding.resource_kind,
+                texture_sample_type = binding.texture_sample_type,
             });
         }
 
@@ -329,6 +335,7 @@ shader_user_binding :: (reflected: tgpu.WGSL_Reflected_Binding) -> Shader_User_B
         visibility = reflected.visibility,
         buffer_kind = kind,
         resource_kind = resource_kind,
+        texture_sample_type = reflected.texture_sample_type,
         min_size = min_size,
         storage_stride = reflected.storage_stride,
     };

@@ -19,11 +19,6 @@ uniformRecordFromType :: ($T: Type, name := "") -> record: Uniform_Record, succe
 
     struct_info := cast(*Type_Info_Struct) info;
 
-    if struct_info.status_flags & .INCOMPLETE {
-        log_error("TypeGPU: the inferred uniform host type '%' is incomplete", struct_info.name);
-        return .{}, false;
-    }
-
     record.name = name;
     if !record.name.count record.name = struct_info.name;
 

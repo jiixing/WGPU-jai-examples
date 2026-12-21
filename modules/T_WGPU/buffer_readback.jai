@@ -164,7 +164,7 @@ read_buffer_spans :: (instance: WGPUInstance, root: *Root, spans: [] Buffer_Read
 
     if !webgpu_map_buffer(instance, staging, .Read, 0, total) return false;
 
-    mapped := cast(*u8) wgpuBufferGetConstMappedRange(staging, 0, total);
+    mapped := cast(*u8) wgpuBufferGetConstMappedRange(staging, 0, cast(Native_Size) total);
     if !mapped {
         wgpuBufferUnmap(staging);
         return false;

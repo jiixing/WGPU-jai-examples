@@ -7,7 +7,7 @@
 // schema before any upload, and `uniformStructDeclaration` emits the WGSL struct from the same
 // data.
 
-MAX_UNIFORM_FIELDS :: 10;
+MAX_UNIFORM_FIELDS :: 25;
 
 Uniform_Field_Kind :: enum {
     F32;
@@ -287,11 +287,6 @@ uniformRecordMatchesInfo :: (record: Uniform_Record, info: *Type_Info) -> bool {
     }
 
     struct_info := cast(*Type_Info_Struct) info;
-
-    if struct_info.status_flags & .INCOMPLETE {
-        log_error("TypeGPU: the uniform record '%' host type is incomplete", record.name);
-        return false;
-    }
 
     stored: s64;
 

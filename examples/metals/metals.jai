@@ -181,6 +181,13 @@ publish_metals_pipeline :: (scene: *Metals_Scene, bundle: Metals_Pipeline_Bundle
     scene.format = bundle.format;
 }
 
+stage_metals_pipeline :: (root: *tgpu.Root, scene: *Metals_Scene,
+                          format: WGPUTextureFormat) -> Metals_Pipeline_Bundle, bool {
+    pipeline, created := create_metals_pipeline(root, scene.shader, scene.vertex_layout, format);
+    if !created return .{}, false;
+    return bind_metals_pipeline(root, scene, pipeline, format);
+}
+
 release_metals_pipeline_state :: (scene: *Metals_Scene) {
     tgpu.release(*scene.groups);
     tgpu.release(*scene.pipeline);
@@ -218,12 +225,7 @@ rebuild_metals_pipeline_checked :: (instance: WGPUInstance, device: WGPUDevice, 
                                     scene: *Metals_Scene, format: WGPUTextureFormat) -> bool {
     scene.stats.validation_scopes += 1;
     wgpuDevicePushErrorScope(device, .Validation);
-    pipeline, created := create_metals_pipeline(root, scene.shader, scene.vertex_layout, format);
-    bundle: Metals_Pipeline_Bundle;
-    prepared := false;
-    if created {
-        bundle, prepared = bind_metals_pipeline(root, scene, pipeline, format);
-    }
+    bundle, prepared := stage_metals_pipeline(root, scene, format);
     error_type, message := webgpu_pop_error_scope(instance, device);
 
     if error_type != .NoError || !prepared {
@@ -306,23 +308,22 @@ recreate_metals_depth :: (root: *tgpu.Root, depth: *Metals_Depth, width, height:
     return true;
 }
 
-// One indexed pass, one submit and (for a canvas) one acquire/present. Both clients use this path.
-draw_metals :: (scene: *Metals_Scene, depth: *Metals_Depth, color_view: WGPUTextureView = null,
-                canvas: *tgpu.Canvas_Context = null) -> tgpu.Draw_Outcome {
+metals_draw_target :: (scene: *Metals_Scene, depth: *Metals_Depth, color_view: WGPUTextureView,
+                       canvas: *tgpu.Canvas_Context) -> tgpu.Draw_Target {
     if !depth.texture.native_view {
         log_error("metals: a draw needs a depth texture");
-        return .Failed;
+        return .{};
+    }
+    if (color_view == null) == (canvas == null) {
+        log_error("metals: a draw needs exactly one of a colour view or canvas context");
+        return .{};
     }
 
     attachment: tgpu.Color_Attachment;
     attachment.format = scene.format;
     attachment.clear_value = METALS_CLEAR;
-    if canvas attachment.context = canvas;
-    else if color_view attachment.view = color_view;
-    else {
-        log_error("metals: a draw needs a colour view or canvas context");
-        return .Failed;
-    }
+    attachment.context = canvas;
+    attachment.view = color_view;
 
     depth_attachment: tgpu.Depth_Attachment;
     depth_attachment.view = depth.texture.native_view;
@@ -330,8 +331,15 @@ draw_metals :: (scene: *Metals_Scene, depth: *Metals_Depth, color_view: WGPUText
     target = tgpu.withDepthAttachment(target, depth_attachment);
     if !target.state.pipeline.pipeline {
         log_error("metals: could not prepare the render target");
-        return .Failed;
     }
+    return target;
+}
+
+// One indexed pass, one submit and (for a canvas) one acquire/present.
+draw_metals :: (scene: *Metals_Scene, depth: *Metals_Depth, color_view: WGPUTextureView = null,
+                canvas: *tgpu.Canvas_Context = null) -> tgpu.Draw_Outcome {
+    target := metals_draw_target(scene, depth, color_view, canvas);
+    if !target.state.pipeline.pipeline return .Failed;
     return tgpu.drawIndexed(target, scene.index_count);
 }
 

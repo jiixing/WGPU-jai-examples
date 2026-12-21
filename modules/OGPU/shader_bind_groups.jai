@@ -63,7 +63,7 @@ named_create_bind_group :: (device: WGPUDevice, group: u32,
     read_buffers: [..] WGPUBuffer;
     write_buffers: [..] WGPUBuffer;
     // Storage bindings count against each stage that reads them, not against the group as a whole.
-    storage_by_stage: [3]s64;
+    storage_by_stage: [3] s64;
     defer array_free(read_buffers);
     defer array_free(write_buffers);
 
@@ -113,6 +113,12 @@ named_create_bind_group :: (device: WGPUDevice, group: u32,
 
             if view.device != device || !view.view {
                 log_error("OGPU: the resource '%' does not belong to this device", member.name);
+                return .{}, false;
+            }
+
+            if view.sample_type != active.texture_sample_type {
+                log_error("OGPU: the resource '%' is a % sampled view, but the binding needs %",
+                          member.name, view.sample_type, active.texture_sample_type);
                 return .{}, false;
             }
 

@@ -122,6 +122,7 @@ createBindGroup :: (root: *Root, layouts: [] Bind_Group_Layout, entries: [] Entr
             entry_index := it_index;
             matched[entry_index] = true;
 
+            memset(*native_layout_entries[layout_index], 0, size_of(WGPUBindGroupLayoutEntry));
             native_layout_entries[layout_index].binding = layout.binding;
             native_layout_entries[layout_index].visibility = layout.visibility;
 
@@ -220,7 +221,7 @@ createBindGroup :: (root: *Root, layouts: [] Bind_Group_Layout, entries: [] Entr
 
     layout_desc: WGPUBindGroupLayoutDescriptor;
     layout_desc.label = to_string_view("TypeGPU bind group layout");
-    layout_desc.entryCount = cast(u64) native_layout_entries.count;
+    layout_desc.entryCount = cast(Native_Size) native_layout_entries.count;
     layout_desc.entries = native_layout_entries.data;
 
     start := root_checkpoint(root);
@@ -241,7 +242,7 @@ createBindGroup :: (root: *Root, layouts: [] Bind_Group_Layout, entries: [] Entr
     group_desc: WGPUBindGroupDescriptor;
     group_desc.label = to_string_view("TypeGPU bind group");
     group_desc.layout = native_layout;
-    group_desc.entryCount = cast(u64) native_entries.count;
+    group_desc.entryCount = cast(Native_Size) native_entries.count;
     group_desc.entries = native_entries.data;
 
     group_record, reserved_group := root_reserve(root, .BIND_GROUP, bind_group_cleanup);

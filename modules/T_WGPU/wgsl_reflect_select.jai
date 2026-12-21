@@ -142,7 +142,7 @@ wgsl_select_reachable :: (shader: *WGSL_Reflection, roots: [] WGSL_Reach_Item,
         if !is_uniform && !is_storage && !is_texture && !is_sampler {
             if allow_storage {
                 return false, wgsl_reflect_error(shader, resource.location,
-                    tprint("unsupported active resource kind '%' for '%'; only buffers, texture_2d<f32> and sampler are supported", resource.address_space, resource.name));
+                    tprint("unsupported active resource kind '%' for '%'; only buffers, texture_2d<f32>, texture_2d<u32> and sampler are supported", resource.address_space, resource.name));
             }
             return false, wgsl_reflect_error(shader, resource.location,
                 tprint("unsupported active resource kind '%' for '%'; only uniform blocks are supported", resource.address_space, resource.name));
@@ -191,9 +191,10 @@ wgsl_select_reachable :: (shader: *WGSL_Reflection, roots: [] WGSL_Reach_Item,
                 }
             }
         } else {
-            ok, sampled_error := wgsl_sampled_binding(shader, resource);
+            sample_type, ok, sampled_error := wgsl_sampled_binding(shader, resource);
             if !ok return false, sampled_error;
             binding.resource_kind = .TEXTURE_2D;
+            binding.texture_sample_type = sample_type;
             if is_sampler binding.resource_kind = .SAMPLER;
         }
 
@@ -309,17 +310,20 @@ wgsl_storage_struct_binding :: (shader: *WGSL_Reflection, resource: WGSL_Resourc
     return kind, stride, record, true, "";
 }
 
-// The opt-in sampled interface: `texture_2d<f32>` and an ordinary filtering `sampler`.
-wgsl_sampled_binding :: (shader: *WGSL_Reflection, resource: WGSL_Resource_Decl) -> success: bool, error: string {
+// The opt-in sampled interface: `texture_2d<f32>`/`texture_2d<u32>` (sampled
+// through textureLoad) and an ordinary filtering `sampler`.
+wgsl_sampled_binding :: (shader: *WGSL_Reflection, resource: WGSL_Resource_Decl)
+    -> sample_type: WGPUTextureSampleType, success: bool, error: string {
     if resource.type.is_array {
-        return false, wgsl_reflect_error(shader, resource.location,
+        return .Float, false, wgsl_reflect_error(shader, resource.location,
             tprint("unsupported sampled interface: '%' must not be an array", resource.name));
     }
-    if resource.type.name == "sampler" && !resource.type.generic return true, "";
-    if resource.type.name == "texture_2d" && resource.type.generic_arg == "f32" return true, "";
+    if resource.type.name == "sampler" && !resource.type.generic return .Float, true, "";
+    if resource.type.name == "texture_2d" && resource.type.generic_arg == "f32" return .Float, true, "";
+    if resource.type.name == "texture_2d" && resource.type.generic_arg == "u32" return .Uint, true, "";
 
-    return false, wgsl_reflect_error(shader, resource.type.location,
-        tprint("unsupported sampled type '%' for '%'; use texture_2d<f32> or sampler", resource.type.name, resource.name));
+    return .Float, false, wgsl_reflect_error(shader, resource.type.location,
+        tprint("unsupported sampled type '%' for '%'; use texture_2d<f32>, texture_2d<u32> or sampler", resource.type.name, resource.name));
 }
 
 wgsl_vertex_format :: (type: WGSL_Type_Ref) -> format: WGPUVertexFormat, wgsl_type: string, success: bool {

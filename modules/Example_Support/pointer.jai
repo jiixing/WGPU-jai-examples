@@ -1,8 +1,5 @@
 // Camera-independent ordered pointer input shared by the Phong and point-light examples.
-//
-// The state machine tracks one active pointer across ordered DOWN/MOVE/UP/CANCEL events. The Windows
-// pump decodes legacy mouse coordinates and touch/pen pointer messages before they reach Jacket,
-// and can publish each motion before the next button change. Other backends sample motion once per frame.
+// The Windows pump emits ordered mouse and touch/pen events. Other backends sample once per frame.
 #import "Basic";
 Input :: #import "Input";
 #import "Window_Creation";
@@ -33,10 +30,6 @@ Pointer_Motion :: struct {
     buttons: u32;
 }
 
-// Pass a reusable array to get ordered motion. The pump resets its count each frame.
-// Ordinary keyboard, window, mouse button and wheel events remain in Input.events_this_frame.
-// Pass `events` too for the same ordered absolute pointer events.
-
 Pointer_Drag :: struct {
     allowed_buttons: u32 = POINTER_LEFT;
     mouse_buttons: u32;
@@ -51,8 +44,7 @@ pointer_drag_clear :: (drag: *Pointer_Drag) {
     drag.mouse_buttons = 0;
 }
 
-// Returns the orbit delta for one ordered pointer event. Press coordinates initialize the drag;
-// moves from any other pointer, or from an inactive drag, are ignored.
+// Press coordinates initialize the drag. Only the active pointer can advance it.
 pointer_event_delta :: (drag: *Pointer_Drag, event: Pointer_Event) -> dx: float, dy: float, moved: bool {
     if event.kind == .WHEEL return;
     if event.kind == .DOWN {
@@ -131,9 +123,15 @@ pointer_update_window_events :: (window: Window_Type, drag: *Pointer_Drag,
 
         if message.hwnd == window {
             if ordered_wheel && events && message.message == Windows.WM_MOUSEWHEEL {
-                array_add(events, Pointer_Event.{ kind = .WHEEL, source = .MOUSE,
-                    wheel_delta = -cast(float) pointer_signed_word(cast(u64) message.wParam >> 16),
-                });
+                packed := cast(u64) (message.lParam & 0xffff_ffff);
+                position := Windows.POINT.{cast(s32) pointer_signed_word(packed),
+                                            cast(s32) pointer_signed_word(packed >> 16)};
+                if Windows.ScreenToClient(window, *position) != 0 {
+                    array_add(events, Pointer_Event.{ kind = .WHEEL, source = .MOUSE,
+                        x = cast(float) position.x, y = cast(float) position.y,
+                        wheel_delta = -cast(float) pointer_signed_word(cast(u64) message.wParam >> 16),
+                    });
+                }
             }
             if message.message == Windows.WM_KILLFOCUS {
                 if events && drag.active array_add(events, Pointer_Event.{
@@ -312,9 +310,11 @@ pointer_update_window_events :: (window: Window_Type, drag: *Pointer_Drag,
     if events events.count = 0;
     poll_events();
 
+    mouse_x, mouse_y, mouse_ok := get_mouse_pointer_position(window, false);
     for event: Input.events_this_frame {
-        if ordered_wheel && events && event.type == .MOUSE_WHEEL array_add(events, Pointer_Event.{
+        if ordered_wheel && events && mouse_ok && event.type == .MOUSE_WHEEL array_add(events, Pointer_Event.{
             kind = .WHEEL, source = .MOUSE, wheel_delta = -cast(float) event.wheel_delta,
+            x = cast(float) mouse_x, y = cast(float) mouse_y,
         });
         if event.type == .WINDOW && event.window_event_type == .LOST_FOCUS {
             if events && drag.active array_add(events, Pointer_Event.{
@@ -326,7 +326,6 @@ pointer_update_window_events :: (window: Window_Type, drag: *Pointer_Drag,
         }
     }
 
-    mouse_x, mouse_y, mouse_ok := get_mouse_pointer_position(window, false);
     if !mouse_ok {
         if events && drag.active array_add(events, Pointer_Event.{
             kind = .LOST_CAPTURE, source = drag.source, pointer_id = drag.pointer_id,
@@ -357,6 +356,7 @@ pointer_update_window_events :: (window: Window_Type, drag: *Pointer_Drag,
     };
     if pressed != 0 {
         if (pressed & POINTER_MIDDLE) != 0 pointer.button = 1;
+        else if (pressed & POINTER_LEFT) == 0 pointer.button = 2;
         if events array_add(events, pointer);
         if started != 0 pointer_mouse_press(drag, pointer, started);
     } else if drag.mouse_buttons != 0 {

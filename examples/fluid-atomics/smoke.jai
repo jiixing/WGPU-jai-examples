@@ -536,7 +536,7 @@ cpu_step :: (grid: *Cpu_Grid) {
             if remaining != 0 && x != 0 && !cpu_blocked(grid, x - 1, y) {
                 flow_raw := cast(s32) before - cast(s32) cpu_level(grid, x - 1, y);
                 if flow_raw > 0 {
-                    change := cast(u32) max(min(4, remaining), cast(s32) flow_raw / 4);
+                    change := max(min(4, remaining), cast(u32) (flow_raw / 4));
                     flow := cast(u32) min(change, grid.viscosity);
                     cpu_apply(grid, x, y, x - 1, y, flow);
                     remaining -= flow;
@@ -546,7 +546,7 @@ cpu_step :: (grid: *Cpu_Grid) {
             if remaining != 0 && x < grid.width - 1 && !cpu_blocked(grid, x + 1, y) {
                 flow_raw := cast(s32) before - cast(s32) cpu_level(grid, x + 1, y);
                 if flow_raw > 0 {
-                    change := cast(u32) max(min(4, remaining), cast(s32) flow_raw / 4);
+                    change := max(min(4, remaining), cast(u32) (flow_raw / 4));
                     flow := cast(u32) min(change, grid.viscosity);
                     cpu_apply(grid, x, y, x + 1, y, flow);
                     remaining -= flow;

@@ -64,7 +64,7 @@ index_buffer_create :: (root: *Root, indices: [] $T, usage: WGPUBufferUsage) -> 
     if !success return .{}, false;
 
     if padded_size == byte_size {
-        wgpuQueueWriteBuffer(root.queue, buffer.native_buffer, 0, indices.data, byte_size);
+        wgpuQueueWriteBuffer(root.queue, buffer.native_buffer, 0, indices.data, cast(Native_Size) byte_size);
     } else {
         padded: [..] u8;
         defer array_free(padded);
@@ -72,7 +72,7 @@ index_buffer_create :: (root: *Root, indices: [] $T, usage: WGPUBufferUsage) -> 
         array_resize(*padded, cast(s64) padded_size);
         memcpy(padded.data, indices.data, cast(s64) byte_size);
 
-        wgpuQueueWriteBuffer(root.queue, buffer.native_buffer, 0, padded.data, padded_size);
+        wgpuQueueWriteBuffer(root.queue, buffer.native_buffer, 0, padded.data, cast(Native_Size) padded_size);
     }
 
     buffer.index_format = format;

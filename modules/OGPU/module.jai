@@ -18,6 +18,7 @@
 #load "scene.jai";
 #load "geometry.jai";
 #load "primitives.jai";
+#load "primitives_curved.jai";
 #load "uniform_buffer.jai";
 #load "storage_buffer.jai";
 #load "texture.jai";
@@ -39,3 +40,4 @@
 #load "target.jai";
 #load "renderer.jai";
 #load "renderer_scene.jai";
+#load "fullscreen.jai";

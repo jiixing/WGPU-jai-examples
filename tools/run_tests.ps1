@@ -60,8 +60,12 @@ try {
         'examples/ogpu-scenegraph/smoke.jai',
         'examples/ogpu-instance/main.jai',
         'examples/ogpu-instance/smoke.jai',
+        'examples/ogpu-msdftext/main.jai',
+        'examples/ogpu-msdftext/smoke.jai',
         'examples/ogpu-skinning/main.jai',
         'examples/ogpu-skinning/smoke.jai',
+        'examples/ogpu-stencil/main.jai',
+        'examples/ogpu-stencil/smoke.jai',
         'examples/render-bundle/main.jai',
         'examples/render-bundle/smoke.jai',
         'examples/ogpu-raycasting/main.jai',
@@ -79,7 +83,9 @@ try {
         'examples/ogpu-transparency/main.jai',
         'examples/ogpu-transparency/smoke.jai',
         'examples/ogpu-culling/main.jai',
-        'examples/ogpu-culling/smoke.jai'
+        'examples/ogpu-culling/smoke.jai',
+        'examples/ui-example/main.jai',
+        'examples/ui-example/smoke.jai'
     )
 
     foreach ($entry in $entries) {
@@ -108,7 +114,9 @@ try {
         @{ name = 'metals'; source = 'examples/metals/smoke.jai'; exe = '.build/metals_smoke.exe' },
         @{ name = 'ogpu-scenegraph'; source = 'examples/ogpu-scenegraph/smoke.jai'; exe = '.build/ogpu_scenegraph_smoke.exe' },
         @{ name = 'ogpu-instance'; source = 'examples/ogpu-instance/smoke.jai'; exe = '.build/ogpu_instance_smoke.exe' },
+        @{ name = 'ogpu-msdftext'; source = 'examples/ogpu-msdftext/smoke.jai'; exe = '.build/ogpu_msdftext_smoke.exe' },
         @{ name = 'ogpu-skinning'; source = 'examples/ogpu-skinning/smoke.jai'; exe = '.build/ogpu_skinning_smoke.exe' },
+        @{ name = 'ogpu-stencil'; source = 'examples/ogpu-stencil/smoke.jai'; exe = '.build/ogpu_stencil_smoke.exe' },
         @{ name = 'render-bundle'; source = 'examples/render-bundle/smoke.jai'; exe = '.build/render_bundle_smoke.exe' },
         @{ name = 'ogpu-raycasting'; source = 'examples/ogpu-raycasting/smoke.jai'; exe = '.build/ogpu_raycasting_smoke.exe' },
         @{ name = 'picking-cabinet'; source = 'examples/picking-cabinet/smoke.jai'; exe = '.build/picking_cabinet_smoke.exe' },
@@ -117,7 +125,8 @@ try {
         @{ name = 'cubemap-reflection'; source = 'examples/cubemap-reflection/smoke.jai'; exe = '.build/cubemap_reflection_smoke.exe' },
         @{ name = 'fluid-atomics'; source = 'examples/fluid-atomics/smoke.jai'; exe = '.build/fluid_atomics_smoke.exe' },
         @{ name = 'ogpu-transparency'; source = 'examples/ogpu-transparency/smoke.jai'; exe = '.build/ogpu_transparency_smoke.exe' },
-        @{ name = 'ogpu-culling'; source = 'examples/ogpu-culling/smoke.jai'; exe = '.build/ogpu_culling_smoke.exe' }
+        @{ name = 'ogpu-culling'; source = 'examples/ogpu-culling/smoke.jai'; exe = '.build/ogpu_culling_smoke.exe' },
+        @{ name = 'ui-example'; source = 'examples/ui-example/smoke.jai'; exe = '.build/ui_example_smoke.exe' }
     )
 
     foreach ($smoke in $smokes) {
@@ -125,7 +134,7 @@ try {
         Invoke-Step "run $($smoke.name) smoke" { & $smoke.exe }
     }
 
-    foreach ($assetSmokeName in @('ogpu_scenegraph', 'ogpu_instance', 'ogpu_skinning', 'ogpu_raycasting', 'metals', 'picking_cabinet', '3d_fish', 'cubemap_reflection', 'ogpu_transparency', 'ogpu_culling')) {
+    foreach ($assetSmokeName in @('ogpu_scenegraph', 'ogpu_instance', 'ogpu_msdftext', 'ogpu_skinning', 'ogpu_stencil', 'ogpu_raycasting', 'metals', 'picking_cabinet', '3d_fish', 'cubemap_reflection', 'ogpu_transparency', 'ogpu_culling', 'ui_example')) {
         Invoke-Step "run $assetSmokeName smoke from another working directory" {
             New-Item -ItemType Directory -Force -Path '.build/tmp' | Out-Null
             $previous = Get-Location
@@ -178,7 +187,9 @@ try {
             @{ name = 'metals'; source = 'examples/metals/main.jai'; exe = '.build/metals.exe' },
             @{ name = 'ogpu-scenegraph'; source = 'examples/ogpu-scenegraph/main.jai'; exe = '.build/ogpu_scenegraph.exe' },
             @{ name = 'ogpu-instance'; source = 'examples/ogpu-instance/main.jai'; exe = '.build/ogpu_instance.exe' },
+            @{ name = 'ogpu-msdftext'; source = 'examples/ogpu-msdftext/main.jai'; exe = '.build/ogpu_msdftext.exe' },
             @{ name = 'ogpu-skinning'; source = 'examples/ogpu-skinning/main.jai'; exe = '.build/ogpu_skinning.exe' },
+            @{ name = 'ogpu-stencil'; source = 'examples/ogpu-stencil/main.jai'; exe = '.build/ogpu_stencil.exe' },
             @{ name = 'render-bundle'; source = 'examples/render-bundle/main.jai'; exe = '.build/render_bundle.exe' },
             @{ name = 'ogpu-raycasting'; source = 'examples/ogpu-raycasting/main.jai'; exe = '.build/ogpu_raycasting.exe' },
             @{ name = 'picking-cabinet'; source = 'examples/picking-cabinet/main.jai'; exe = '.build/picking_cabinet.exe' },
@@ -187,7 +198,8 @@ try {
             @{ name = 'cubemap-reflection'; source = 'examples/cubemap-reflection/main.jai'; exe = '.build/cubemap_reflection.exe' },
             @{ name = 'fluid-atomics'; source = 'examples/fluid-atomics/main.jai'; exe = '.build/fluid_atomics.exe' },
             @{ name = 'ogpu-transparency'; source = 'examples/ogpu-transparency/main.jai'; exe = '.build/ogpu_transparency.exe' },
-            @{ name = 'ogpu-culling'; source = 'examples/ogpu-culling/main.jai'; exe = '.build/ogpu_culling.exe' }
+            @{ name = 'ogpu-culling'; source = 'examples/ogpu-culling/main.jai'; exe = '.build/ogpu_culling.exe' },
+            @{ name = 'ui-example'; source = 'examples/ui-example/main.jai'; exe = '.build/ui-example.exe' }
         )
 
         foreach ($window in $windows) {

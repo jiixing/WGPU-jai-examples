@@ -7,6 +7,8 @@
 Texture_View :: struct {
     device: WGPUDevice;
     view: WGPUTextureView;
+    format: WGPUTextureFormat = .RGBA8Unorm;
+    sample_type: WGPUTextureSampleType = .Float;
 }
 
 Texture :: struct {
@@ -129,6 +131,8 @@ create_texture_rgba8 :: (gpu: *GPU_Context, width, height: s32, pixels: [] u8,
 
     texture.view.device = gpu.device;
     texture.view.view = wgpuTextureCreateView(texture.native_texture, null);
+    texture.view.format = texture.format;
+    texture.view.sample_type = .Float;
 
     if !texture.view.view {
         log_error("OGPU: could not create the % view", label);

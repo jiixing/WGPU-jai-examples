@@ -106,11 +106,14 @@ RenderPipelineOptions :: struct {
     vertex: VertexFn;
     fragment: FragmentFn;
     // `format` is colour target 0; `id_format`, when defined, adds location 1 (an `R32Uint` ID
-    // target, for example). Both are lowered without blending. Callers of `drawMany` cannot use the
-    // second target because `Draw_Target` describes one colour attachment.
+    // target, for example). Both are lowered without blending unless `alpha_blend` is set, which
+    // applies straight-alpha blending (SrcAlpha/OneMinusSrcAlpha for colour, One/OneMinusSrcAlpha
+    // for alpha) to target 0 only; a depth-only or stencil-only pipeline rejects it. Callers of
+    // `drawMany` cannot use the second target because `Draw_Target` describes one colour attachment.
     targets: struct {
         format: WGPUTextureFormat;
         id_format: WGPUTextureFormat = .Undefined;
+        alpha_blend := false;
     }
     topology: WGPUPrimitiveTopology = .TriangleList;
     front_face: WGPUFrontFace = .CCW;
