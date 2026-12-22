@@ -5,6 +5,17 @@
 
 // Opaque pipeline state used by section E. Transparent blending and UI ordering are the documented
 // extension point in `render_queue.jai`.
+// One stencil face's test and operations. An `enabled` face is the supplied
+// one; when only one face is supplied it serves both (upstream resolution),
+// and a mesh with neither enabled face has no stencil state at all.
+Stencil_Face_State :: struct {
+    enabled := false;
+    compare: WGPUCompareFunction = .Always;
+    fail: WGPUStencilOperation = .Keep;
+    depth_fail: WGPUStencilOperation = .Keep;
+    pass: WGPUStencilOperation = .Keep;
+}
+
 Mesh_State :: struct {
     transparent := false;
     depth_write := true;
@@ -14,6 +25,10 @@ Mesh_State :: struct {
     front_face: WGPUFrontFace = .CCW;
     topology: WGPUPrimitiveTopology = .TriangleList;
     write_mask: WGPUColorWriteMask = .All;
+    stencil_front: Stencil_Face_State;
+    stencil_back: Stencil_Face_State;
+    stencil_read_mask: u32 = 0xFFFF_FFFF;
+    stencil_write_mask: u32 = 0xFFFF_FFFF;
 }
 
 Mesh_Options :: struct {
@@ -24,6 +39,10 @@ Mesh_Options :: struct {
     render_order: s32;
     manual_render := false;
     frustum_culled := true;
+    // The pass-state reference this mesh's stencil test compares against.
+    // Normalized to the low 8 bits by the checked setter (see set_stencil_ref).
+    stencil_ref: u32;
+    // Optional non-indexed indirect draw source. The caller keeps the buffer alive while the mesh
     // Optional non-indexed indirect draw source. The caller keeps the buffer alive while the mesh
     // and any recorded work borrowing it may still execute.
     indirect: Storage_Buffer;
@@ -42,6 +61,8 @@ Mesh :: struct {
     render_order: s32;
     manual_render: bool;
     frustum_culled: bool;
+    stencil_ref: u32;
+    stencil_ref_warned: bool;
     indirect: Storage_Buffer;
     indirect_offset: u64;
     // Transient sort fields filled by the render queue.
@@ -102,6 +123,7 @@ init_mesh :: (mesh: *Mesh, options: Mesh_Options) -> bool {
     mesh.render_order = options.render_order;
     mesh.manual_render = options.manual_render;
     mesh.frustum_culled = options.frustum_culled;
+    set_stencil_ref(mesh, options.stencil_ref);
     mesh.indirect = options.indirect;
     mesh.indirect_offset = options.indirect_offset;
     mesh.alive = true;
@@ -139,6 +161,32 @@ destroy_mesh :: (mesh: *Mesh) {
 
     deinit_mesh(mesh);
     free(mesh);
+}
+
+// Sets the reference this mesh's stencil faces compare against. Every
+// stencil format is 8-bit, so values above 255 keep only their low bits
+// (reported once per mesh); the reference is pass state, so changing it
+// never builds a new pipeline. Returns the normalized reference.
+set_stencil_ref :: (mesh: *Mesh, value: u32) -> u32 {
+    if !mesh return value & 0xFF;
+
+    normalized := value & 0xFF;
+    if normalized != value && !mesh.stencil_ref_warned {
+        mesh.stencil_ref_warned = true;
+        log_error("OGPU: mesh '%' stencilRef % is beyond the 8-bit stencil; using low 8 bits %",
+                  mesh.label, value, normalized);
+    }
+    mesh.stencil_ref = normalized;
+    return normalized;
+}
+
+mesh_state_has_stencil :: (state: Mesh_State) -> bool {
+    return state.stencil_front.enabled || state.stencil_back.enabled;
+}
+
+stencil_face_equal :: (a, b: Stencil_Face_State) -> bool {
+    return a.enabled == b.enabled && a.compare == b.compare && a.fail == b.fail &&
+           a.depth_fail == b.depth_fail && a.pass == b.pass;
 }
 
 // A world-space bounding-sphere test for the mesh's geometry. Geometry without CPU bounds (or with

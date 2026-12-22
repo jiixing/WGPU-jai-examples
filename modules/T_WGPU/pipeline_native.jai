@@ -74,6 +74,11 @@ build_render_pipeline :: (root: *Root, prepared: Prepared_Render_Pipeline) -> WG
         return null;
     }
 
+    if options.targets.alpha_blend && (options.depth_only || options.stencil_only) {
+        log_error("TypeGPU: alpha blending needs a colour target");
+        return null;
+    }
+
     vertex_module: WGPUShaderModule;
     fragment_module: WGPUShaderModule;
     defer {
@@ -143,11 +148,21 @@ build_render_pipeline :: (root: *Root, prepared: Prepared_Render_Pipeline) -> WG
     }
 
     // Location 0 always exists; a defined location-1 format lowers the second target after it, in
-    // order, with the same independent write mask and no blending.
+    // order, with the same independent write mask. Neither target blends unless `alpha_blend` asks
+    // for straight-alpha blending on target 0.
     targets: [2] WGPUColorTargetState;
     targets[0].format = options.targets.format;
     targets[0].writeMask = .All;
     target_count: Native_Size = 1;
+
+    alpha_blend_state: WGPUBlendState;
+    if options.targets.alpha_blend {
+        alpha_blend_state = .{
+            color = .{ operation = .Add, srcFactor = .SrcAlpha, dstFactor = .OneMinusSrcAlpha },
+            alpha = .{ operation = .Add, srcFactor = .One, dstFactor = .OneMinusSrcAlpha },
+        };
+        targets[0].blend = *alpha_blend_state;
+    }
 
     if options.targets.id_format != .Undefined {
         targets[1].format = options.targets.id_format;

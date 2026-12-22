@@ -50,6 +50,7 @@ WGSL_Reflected_Binding :: struct {
     buffer_kind: WGSL_Buffer_Kind;
     storage_stride: u64;
     resource_kind: WGSL_Resource_Kind = .BUFFER;
+    texture_sample_type: WGPUTextureSampleType = .Float;
     file: s64;
     line: s32;
     column: s32;

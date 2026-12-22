@@ -32,32 +32,8 @@ Geometry_Bounds :: struct {
     radius := FLOAT32_INFINITY;
 }
 
-Primitive_Kind :: enum {
-    NONE;
-    BOX;
-    SPHERE;
-    PLANE;
-    QUAD;
-}
-
-Box_Options :: struct {
-    size := 1.0;
-    // Optional per-instance streams appended after the position/normal/UV attributes, e.g. at
-    // locations 3 and 4. They do not change the box mesh.
-    instance_attributes: [] Geometry_Attribute_Source;
-}
-
-Sphere_Options :: struct {
-    radius := 1.0;
-    subdivisions_axis := 24;
-    subdivisions_height := 12;
-    start_latitude_radians := 0.0;
-    end_latitude_radians := PI;
-    start_longitude_radians := 0.0;
-    end_longitude_radians := PI * 2.0;
-}
-
 // A geometry owns its native buffers, index buffer, layout key and attribute arrays.
+// (Primitive kinds and generator options live with the generators in primitives.jai.)
 Geometry :: struct {
     device: WGPUDevice;
     buffers: [..] WGPUBuffer;
@@ -341,7 +317,8 @@ geometry_layout_key :: (layouts: [] Geometry_Layout, index_format: WGPUIndexForm
         }
     }
 
-    if indexed print_to_builder(*builder, "i:%", cast(u32) index_format); else print_to_builder(*builder, "n");
+    if indexed print_to_builder(*builder, "i:%", cast(u32) index_format);
+    else print_to_builder(*builder, "n");
 
     return builder_to_string(*builder);
 }

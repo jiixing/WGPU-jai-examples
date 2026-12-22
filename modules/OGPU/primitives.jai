@@ -4,6 +4,33 @@
 // non-interleaved and supply position, normal and texcoord at locations 0, 1 and 2; the box gives
 // each face its own four vertices so face normals stay distinct.
 
+Primitive_Kind :: enum {
+    NONE;
+    BOX;
+    SPHERE;
+    PLANE;
+    QUAD;
+    TORUS;
+    CONE;
+}
+
+Box_Options :: struct {
+    size := 1.0;
+    // Optional per-instance streams appended after the position/normal/UV attributes, e.g. at
+    // locations 3 and 4. They do not change the box mesh.
+    instance_attributes: [] Geometry_Attribute_Source;
+}
+
+Sphere_Options :: struct {
+    radius := 1.0;
+    subdivisions_axis := 24;
+    subdivisions_height := 12;
+    start_latitude_radians := 0.0;
+    end_latitude_radians := PI;
+    start_longitude_radians := 0.0;
+    end_longitude_radians := PI * 2.0;
+}
+
 create_sphere :: (gpu: *GPU_Context, options := Sphere_Options.{}) -> geometry: Geometry, success: bool {
     if options.subdivisions_axis <= 0 || options.subdivisions_height <= 0 {
         log_error("OGPU: sphere subdivisions must be positive");
@@ -299,7 +326,7 @@ create_plane :: (gpu: *GPU_Context, options := Plane_Options.{}) -> geometry: Ge
     return geometry, true;
 }
 
-#scope_file
+#scope_module
 
 // Pole triangles have zero area; every other triangle must face its stored outward normal.
 primitive_winding_valid :: (positions, normals: [] float, indices: [] u16, expected_degenerate: s64) -> bool {

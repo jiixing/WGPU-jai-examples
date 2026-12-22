@@ -7,7 +7,7 @@
 // schema before any upload, and `uniformStructDeclaration` emits the WGSL struct from the same
 // data.
 
-MAX_UNIFORM_FIELDS :: 10;
+MAX_UNIFORM_FIELDS :: 25;
 
 Uniform_Field_Kind :: enum {
     F32;

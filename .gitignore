@@ -1,4 +1,3 @@
 .build/
 .idea/
-/wasm-project/triangle/target/
-/wasm-project/phong-reflection/target/
+wasm-project/**/target/

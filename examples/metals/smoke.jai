@@ -8,6 +8,7 @@
 support :: #import "Example_Support";
 tgpu :: #import "T_WGPU";
 #load "metals.jai";
+#load "gui.jai";
 #load "smoke_support.jai";
 #load "smoke_checks.jai";
 
@@ -224,6 +225,8 @@ run_smoke :: (png_path: string) -> bool {
               "depth/color recreation changed the live ledger count from % to %",
               stable_count, tgpu.rootLiveCount(*root));
     }
+
+    metals_gui_checks(instance, device, *root, *scene, *checks, *failures);
 
     metals_pipeline_rebuild_checks(instance, device, *root, *scene, *checks, *failures);
     #if tgpu.LEDGER_DEBUG {

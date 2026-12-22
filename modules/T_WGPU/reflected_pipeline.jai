@@ -37,7 +37,18 @@ createReflectedRenderPipeline :: (root: *Root, shader: WGSL_Reflection, options:
         return .{}, false;
     }
 
-    lowered, lowered_ok := lower_vertex_input_geometry(options.inputs);
+    // An entry that declares no @location inputs (a fullscreen triangle from
+    // @builtin(vertex_index), for example) needs no selection; any declared
+    // location still requires a matching host attribute below.
+    lowered: Lowered_Vertex_Inputs;
+    lowered_ok := true;
+
+    if options.inputs.count > 0 {
+        lowered, lowered_ok = lower_vertex_input_geometry(options.inputs);
+    } else if selected.vertex_input_count > 0 {
+        log_error("TypeGPU: the selected vertex entry needs location %, but the pipeline declares no vertex inputs", selected.vertex_inputs[0].location);
+        return .{}, false;
+    }
 
     defer {
         array_free(lowered.attributes);

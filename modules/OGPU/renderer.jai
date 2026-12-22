@@ -17,6 +17,9 @@ Renderer_Options :: struct {
     surface: Surface_Options;
     format: WGPUTextureFormat = .Undefined;
     depth := true;
+    // With depth, the attachment becomes Depth24PlusStencil8 (sampled too),
+    // so meshes can use stencil state; depth=false stays attachment-free.
+    stencil := false;
     clear_color: WGPUColor = .{ r = 0, g = 0, b = 0, a = 1 };
     per_draw_size: u64 = DEFAULT_PER_DRAW_SIZE;
 }
@@ -26,11 +29,16 @@ Renderer :: struct {
     surface: Surface_Target;
     has_surface: bool;
     depth_enabled: bool;
+    stencil_enabled: bool;
     depth_format: WGPUTextureFormat;
     depth_texture: WGPUTexture;
     depth_view: WGPUTextureView;
     depth_width: s32;
     depth_height: s32;
+    // Bumps every time a new depth attachment is published, so sampled views
+    // cached against a previous attachment can tell even if the native
+    // texture handle value gets reused.
+    depth_revision: u64;
     clear_color: WGPUColor;
     device_lost: bool;
     engine_layouts: Engine_Layouts;
@@ -73,8 +81,9 @@ init_renderer :: (renderer: *Renderer, options: Renderer_Options) -> bool {
 
     renderer.alive = true;
     renderer.depth_enabled = options.depth;
+    renderer.stencil_enabled = options.stencil;
     renderer.clear_color = options.clear_color;
-    renderer.depth_format = .Depth24Plus;
+    renderer.depth_format = ifx options.stencil then WGPUTextureFormat.Depth24PlusStencil8 else WGPUTextureFormat.Depth24Plus;
     renderer.has_surface = options.surface.surface != null;
 
     if renderer.has_surface {
@@ -232,7 +241,51 @@ renderer_format :: (renderer: *Renderer) -> WGPUTextureFormat {
     return renderer.gpu.format;
 }
 
+// The current depth(-stencil) attachment texture and its publication
+// revision, for sampled views cached against the attachment (the revision
+// changes whenever a new texture replaces it, e.g. on resize).
+renderer_depth_texture :: (renderer: *Renderer) -> WGPUTexture {
+    return renderer.depth_texture;
+}
+
+renderer_depth_revision :: (renderer: *Renderer) -> u64 {
+    return renderer.depth_revision;
+}
+
 #scope_module
+
+texture_format_has_depth :: (format: WGPUTextureFormat) -> bool {
+    return format == .Depth16Unorm || format == .Depth24Plus || format == .Depth24PlusStencil8 ||
+           format == .Depth32Float || format == .Depth32FloatStencil8;
+}
+
+texture_format_has_stencil :: (format: WGPUTextureFormat) -> bool {
+    return format == .Depth24PlusStencil8 || format == .Depth32FloatStencil8 || format == .Stencil8;
+}
+
+// Fills a depth-stencil attachment for `view` with the aspects its format
+// carries (depth ops only on depth formats, stencil ops only on stencil
+// formats) and returns false when there is no attachment to record.
+renderer_depth_attachment :: (renderer: *Renderer, view: WGPUTextureView,
+                              attachment: *WGPURenderPassDepthStencilAttachment) -> bool {
+    if !view return false;
+
+    attachment.* = .{};
+    attachment.view = view;
+
+    if texture_format_has_depth(renderer.depth_format) {
+        attachment.depthLoadOp = .Clear;
+        attachment.depthStoreOp = .Store;
+        attachment.depthClearValue = 1.0;
+    }
+    if texture_format_has_stencil(renderer.depth_format) {
+        attachment.stencilLoadOp = .Clear;
+        attachment.stencilStoreOp = .Store;
+        attachment.stencilClearValue = 0;
+    }
+
+    return true;
+}
 
 // Recreates the depth texture when the requested target size changed. Returns true when depth is
 // disabled, so callers need no branch.
@@ -245,6 +298,7 @@ renderer_ensure_depth :: (renderer: *Renderer, width, height: s32) -> bool {
     desc: WGPUTextureDescriptor;
     desc.label = to_string_view("ogpu depth");
     desc.usage = WGPUTextureUsage.RenderAttachment;
+    if renderer.stencil_enabled desc.usage |= .TextureBinding;
     desc.dimension = ._2D;
     desc.size = .{ width = cast(u32) width, height = cast(u32) height, depthOrArrayLayers = 1 };
     desc.format = renderer.depth_format;
@@ -270,6 +324,7 @@ renderer_ensure_depth :: (renderer: *Renderer, width, height: s32) -> bool {
     renderer.depth_view = view;
     renderer.depth_width = width;
     renderer.depth_height = height;
+    renderer.depth_revision += 1;
 
     return true;
 }
@@ -307,11 +362,7 @@ renderer_clear :: (renderer: *Renderer, view: WGPUTextureView, width, height: s3
 
     depth_desc: WGPURenderPassDepthStencilAttachment;
 
-    if renderer.depth_view {
-        depth_desc.view = renderer.depth_view;
-        depth_desc.depthLoadOp = .Clear;
-        depth_desc.depthStoreOp = .Store;
-        depth_desc.depthClearValue = 1.0;
+    if renderer_depth_attachment(renderer, renderer.depth_view, *depth_desc) {
         pass_desc.depthStencilAttachment = *depth_desc;
     }
 

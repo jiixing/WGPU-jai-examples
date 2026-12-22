@@ -14,35 +14,11 @@ create_mesh_pipeline :: (shader: *Shader, geometry: *Geometry, state: Mesh_State
     if shader_validate_geometry(shader, geometry) != .OK return null;
 
     attributes: [..][..] WGPUVertexAttribute;
-    streams: [..] WGPUVertexBufferLayout;
+    streams := native_vertex_streams(geometry, *attributes);
     defer {
         for attribute_array: attributes array_free(attribute_array);
         array_free(attributes);
         array_free(streams);
-    }
-
-    for layout: geometry.layouts {
-        native_attributes: [..] WGPUVertexAttribute;
-
-        for attribute: layout.attributes {
-            array_add(*native_attributes, WGPUVertexAttribute.{
-                format = attribute.format,
-                offset = attribute.offset,
-                shaderLocation = attribute.location,
-            });
-        }
-
-        array_add(*attributes, native_attributes);
-    }
-
-    array_resize(*streams, attributes.count);
-
-    for index: 0..attributes.count - 1 {
-        layout := geometry.layouts[index];
-        streams[index].arrayStride = layout.stride;
-        streams[index].stepMode = layout.step_mode;
-        streams[index].attributeCount = cast(u64) attributes[index].count;
-        streams[index].attributes = attributes[index].data;
     }
 
     target: WGPUColorTargetState;
@@ -90,10 +66,27 @@ create_mesh_pipeline :: (shader: *Shader, geometry: *Geometry, state: Mesh_State
 
     if pass_info.depth_format != .Undefined {
         depth.format = pass_info.depth_format;
-        depth.depthWriteEnabled = ifx state.depth_write then .True else .False;
-        depth.depthCompare = state.depth_compare;
-        if depth.depthCompare == .Undefined {
-            depth.depthCompare = ifx state.depth_test then .Less else .Always;
+        if texture_format_has_depth(pass_info.depth_format) {
+            depth.depthWriteEnabled = ifx state.depth_write then .True else .False;
+            depth.depthCompare = state.depth_compare;
+            if depth.depthCompare == .Undefined {
+                depth.depthCompare = ifx state.depth_test then .Less else .Always;
+            }
+        }
+
+        if texture_format_has_stencil(pass_info.depth_format) {
+            // One supplied face serves both sides (upstream resolution);
+            // plain meshes get the neutral Always/Keep state explicitly.
+            front := state.stencil_front;
+            back := state.stencil_back;
+            if mesh_state_has_stencil(state) {
+                if !front.enabled front = back;
+                if !back.enabled back = front;
+            }
+            depth.stencilFront = stencil_face_state(front);
+            depth.stencilBack = stencil_face_state(back);
+            depth.stencilReadMask = state.stencil_read_mask;
+            depth.stencilWriteMask = state.stencil_write_mask;
         }
         desc.depthStencil = *depth;
     }
@@ -103,4 +96,46 @@ create_mesh_pipeline :: (shader: *Shader, geometry: *Geometry, state: Mesh_State
     if !pipeline log_error("OGPU: the device could not create the mesh pipeline");
 
     return pipeline;
+}
+
+// Lowers a geometry's layouts to native vertex stream descriptors. The
+// caller frees the returned streams and every array appended to
+// `attribute_storage` (the descriptors point into the storage).
+native_vertex_streams :: (geometry: *Geometry,
+                          attribute_storage: *[..][..] WGPUVertexAttribute) -> streams: [..] WGPUVertexBufferLayout {
+    for layout: geometry.layouts {
+        native_attributes: [..] WGPUVertexAttribute;
+
+        for attribute: layout.attributes {
+            array_add(*native_attributes, WGPUVertexAttribute.{
+                format = attribute.format,
+                offset = attribute.offset,
+                shaderLocation = attribute.location,
+            });
+        }
+
+        array_add(attribute_storage, native_attributes);
+    }
+
+    array_resize(*streams, attribute_storage.count);
+
+    storage := attribute_storage.*;
+    for index: 0..storage.count - 1 {
+        layout := geometry.layouts[index];
+        streams[index].arrayStride = layout.stride;
+        streams[index].stepMode = layout.step_mode;
+        streams[index].attributeCount = cast(u64) storage[index].count;
+        streams[index].attributes = storage[index].data;
+    }
+
+    return streams;
+}
+
+stencil_face_state :: (face: Stencil_Face_State) -> WGPUStencilFaceState {
+    return .{
+        compare = face.compare,
+        failOp = face.fail,
+        depthFailOp = face.depth_fail,
+        passOp = face.pass,
+    };
 }

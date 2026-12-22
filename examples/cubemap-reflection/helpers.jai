@@ -2,7 +2,6 @@
 // the seed icosphere. Mirrors helpers.ts.
 
 #import "Math";
-#import "Float16";
 f16 :: #import "Float16";
 
 HELPER_WGSL :: #string WGSL
@@ -33,10 +32,9 @@ pack_half2 :: (x, y: float) -> u32 {
 }
 
 unpack_half2 :: (packed: u32) -> Vector2 {
-    return .{
-        f16.float16_to_float32(cast,force(f16.Float16) cast(u16) (packed & 0xffff)),
-        f16.float16_to_float32(cast,force(f16.Float16) cast(u16) (packed >> 16)),
-    };
+    low := cast,force(f16.Float16) cast(u16) (packed & 0xffff);
+    high := cast,force(f16.Float16) cast(u16) (packed >> 16);
+    return .{ low, high };
 }
 
 pack_vertex :: (position: Vector3, normal: Vector4) -> ComputeVertex {

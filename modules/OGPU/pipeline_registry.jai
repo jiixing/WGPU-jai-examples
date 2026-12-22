@@ -113,6 +113,11 @@ get_pipeline :: (registry: *Pipeline_Registry, mesh: *Mesh, pass_info: Render_Pa
         registry.failures += 1;
         registry.reports += 1;
         log_error("OGPU: no pipeline for mesh '%' with shader '%'", mesh.label, mesh.shader.label);
+    } else if mesh_state_has_stencil(mesh.state) && !texture_format_has_stencil(pass_info.depth_format) {
+        // Upstream fallback: a stencil mesh drawn into a pass without
+        // stencil draws unmasked. Reported once per new pipeline key.
+        log_error("OGPU: mesh '%' has stencil state but the pass depth format (%) has no stencil; drawn without it. Use a stencil renderer or a combined depth-stencil pass format.",
+                  mesh.label, pass_info.depth_format);
     }
 
     return entry.pipeline;
@@ -147,7 +152,11 @@ mesh_state_equal :: (a, b: Mesh_State) -> bool {
            a.cull_mode == b.cull_mode &&
            a.front_face == b.front_face &&
            a.topology == b.topology &&
-           a.write_mask == b.write_mask;
+           a.write_mask == b.write_mask &&
+           stencil_face_equal(a.stencil_front, b.stencil_front) &&
+           stencil_face_equal(a.stencil_back, b.stencil_back) &&
+           a.stencil_read_mask == b.stencil_read_mask &&
+           a.stencil_write_mask == b.stencil_write_mask;
 }
 
 pipeline_key_equal :: (a, b: Pipeline_Key) -> bool {
