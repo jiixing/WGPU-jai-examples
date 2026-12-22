@@ -15,7 +15,7 @@ in `gui.jai`.
 | `materials.jai` | Material defaults/ranges, native controls and the packed steel host record. |
 | `gui.jai` | Steel material pane state/widgets, ordered pointer adapter, combined sphere+overlay frame and staged format rebuild. |
 | `metals.jai` | Owned WGSL snapshot, typed resources, reflected pipeline/groups, depth and indexed draw. |
-| `main.jai` | Native window, keyboard + pane pointer input, frame clock, resize/suspend and surface-format recovery. |
+| `main.jai` | Native/browser window, keyboard + pane pointer input, frame clock, resize/suspend and surface-format recovery. |
 | `smoke.jai` | Headless validation, deterministic frames, material variants, resize and rebuild checks. |
 | `smoke_support.jai` | Offscreen colour/depth targets, readback and pixel helpers. |
 | `smoke_checks.jai` | CPU defaults/ranges/control checks, silhouette statistics, pipeline-rebuild and pane checks. |
@@ -68,6 +68,25 @@ Pop-Location
 
 A missing or empty staged WGSL file fails with its asset path. `specular.wgsl` is intentionally not
 loaded: upstream `main.ts` does not use it.
+
+### Browser WebAssembly build
+
+The browser uses the same Jai material controls and sphere renderer as the
+native example. [Microui_WGPU](../../modules/Microui_WGPU) routes panel
+declarations to Tweakpane. The build stages the vertex and steel shaders
+and bundles the [shared browser host](../../wasm-project/shared/README.md).
+It requires Jacket 0.47.0, LLD, Node.js and npm.
+
+```sh
+./wasm-project/metals/build.sh
+python3 -m http.server -d wasm-project/metals/target/out/web/debug
+```
+
+Open `http://localhost:8000` in a browser supporting WebGPU and WebAssembly
+JSPI. Click either swatch to open its RGB picker or enter `#RRGGBB` directly.
+The five material sliders remain numeric. Click the pane
+title to collapse it. With canvas focus, use Up/Down to select a control,
+Left/Right to adjust it, W to reopen the panel, and Escape to exit.
 
 ## Controls
 

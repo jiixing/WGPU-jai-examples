@@ -37,6 +37,27 @@ It also overrides the generated host's `jai_canvas_size` with the live canvas di
 Asset fetches use `credentials: "same-origin"` and follow redirects so GitHub Codespaces
 port-forwarded pages can authenticate relative asset requests with their normal browser session.
 
+## Tweakpane panels
+
+The Metals and UI example pages set `data-ui="tweakpane"` on the body and
+link `panel.css`. Their build scripts call `build_panel.sh` with the absolute
+output directory. This installs the locked npm packages and bundles
+`tweakpane_host.mjs` with esbuild. Other pages skip that import entirely.
+The optional loader hook must be preserved when updating Jacket.
+
+For a browser smoke test, build both sites from the repository root and
+provide a Chromium executable with WebGPU, Vulkan SwiftShader and JSPI.
+
+```sh
+./wasm-project/ui-example/build.sh
+./wasm-project/metals/build.sh
+CHROME_BIN=/path/to/chromium npm --prefix wasm-project/shared test
+```
+
+The test serves local build files through Playwright routing. It checks
+the circle pixel, queued edits, size changes, material writes, panel
+lifetime and absence of the native UI shader and atlas.
+
 ## Refreshing the shared files
 
 When upgrading Jacket, rebuild an example and sync its generated host files

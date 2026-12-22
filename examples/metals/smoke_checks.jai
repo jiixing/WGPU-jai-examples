@@ -202,7 +202,11 @@ metals_write_png :: (checks: *s64, failures: *s64, path: string, pixels: [] u8,
         return;
     }
     image := Image.{ width = width, height = height, format = .RGBA8, pixels = pixels };
-    png := encode_png(image);
+    png, error := encode_image(image, .PNG);
+    if error.kind != .NONE {
+        check(checks, failures, false, "could not encode %: %", path, error.message);
+        return;
+    }
     defer array_free(png);
     check(checks, failures, write_entire_file(path, png.data, png.count), "could not write %", path);
 }
