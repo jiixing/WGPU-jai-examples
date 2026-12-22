@@ -10,7 +10,6 @@
 #import "Basic";
 #import "Extensions/WebGPU";
 #if OS != .WASM { Mu :: #import "Microui-Jai"; }
-mui :: #import "Microui_WGPU";
 
 METALS_GUI_PANE_NAME :: "Steel material";
 METALS_GUI_PANE_WIDTH :: 272;
@@ -25,9 +24,11 @@ Metals_Gui :: struct {
     steel_color, scratch_color: mui.RGBA;
     numeric: [5] float64;
     overlay_passes: s64;
+    save_status: string;
+    last_save: Metals_Controls;
     #if OS != .WASM {
         width, height: s32;
-        pane_rect: Mu.Rect;
+        pane_rect, save_rect: Mu.Rect;
         steel_row: mui.Rgba_Slider_Row;
         scratch_row: mui.Rgba_Slider_Row;
         numeric_rects: [5] Mu.Rect;
@@ -99,6 +100,7 @@ metals_gui_evaluate :: (gui: *Metals_Gui, controls: *Metals_Controls, width, hei
     panel := *gui.panel;
     #if OS != .WASM prepare_material_panel(gui, width, height);
     while mui.begin(panel, METALS_GUI_PANE_NAME) {
+        save := false;
         if mui.header(panel, METALS_GUI_PANE_NAME) {
             metals_gui_mirror(gui, controls);
             before := gui.steel_color;
@@ -127,9 +129,31 @@ metals_gui_evaluate :: (gui: *Metals_Gui, controls: *Metals_Controls, width, hei
                     gui.label_rects[2 + index] = panel.last_label;
                 }
             }
+            if gui.save_status {
+                for value, i: controls.values {
+                    if value != gui.last_save.values[i] {
+                        gui.save_status = "";
+                        break;
+                    }
+                }
+            }
+            mui.row(panel, 1);
+            save = mui.button(panel, "Save");
+            #if OS != .WASM gui.save_rect = gui.ctx.last_rect;
+            if gui.save_status {
+                mui.row(panel, 1);
+                mui.label(panel, gui.save_status);
+            }
         }
         #if OS != .WASM gui.pane_rect = Mu.get_current_container().rect;
         mui.end(panel);
+
+        // Finish the active UI context before a potentially suspending POST.
+        // Save before the next event can change the material.
+        if save {
+            gui.last_save = controls.*;
+            gui.save_status = ifx metals_save_settings(*gui.last_save) then "Saved" else "Save failed";
+        }
         if !mui.pending(panel) break;
     }
     #if OS != .WASM {
@@ -155,7 +179,7 @@ prepare_material_panel :: (gui: *Metals_Gui, width, height: s32) {
 
     row_h := gui.style.size.y + gui.style.padding * 2;
     color_h := line + 8;
-    pane_h := row_h + 2 * color_h + 5 * row_h + gui.style.spacing * 8 + gui.style.padding * 2;
+    pane_h := row_h + 2 * color_h + 6 * row_h + gui.style.spacing * 9 + gui.style.padding * 2;
 
     gui.bounds = .{pane_x, pane_y, pane_w, pane_h};
     gui.fit_height = max(height - 16, 1);

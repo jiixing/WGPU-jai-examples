@@ -1,7 +1,10 @@
-// Run after both example builds. Serve the exact build outputs via Playwright
-// routes on a secure localhost origin without starting a separate HTTP server.
+// Run after both builds. Exercise the real Metals server with isolated storage.
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {once} from 'node:events';
+import {metalsApp} from '../metals/server.mjs';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 
@@ -11,14 +14,22 @@ const browser = await chromium.launch({
     '--use-vulkan=swiftshader', '--disable-vulkan-surface'],
 });
 
+const storage = await mkdtemp(join(tmpdir(), 'metals-panel-'));
+const server = metalsApp(storage).listen(0, '127.0.0.1');
 try {
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
   const page = await browser.newPage({viewport: {width: 850, height: 520}});
   const errors = [];
+  let posts = 0;
+  page.on('request', req => {
+    assert.doesNotMatch(req.url(), /microui|\.ttf$/i);
+    if (req.method() === 'POST') posts++;
+  });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
   await page.route('http://localhost/**', route => {
     const path = new URL(route.request().url()).pathname.slice(1);
-    assert.doesNotMatch(path, /microui|\.ttf$/i);
     return route.fulfill({path: fileURLToPath(new URL('../' + path, import.meta.url))});
   });
 
@@ -61,7 +72,7 @@ try {
     for (const marker of ['NotoSans-Regular', 'assets/microui/', 'Microui_WGPU glyph atlas']) {
       assert(!wasm.includes(marker), marker);
     }
-    await page.goto('http://localhost/' + dir + 'index.html');
+    await page.goto(name === 'metals' ? origin : 'http://localhost/' + dir + 'index.html');
     await colors.first().waitFor();
     await advance();
     if (name === 'ui-example') {
@@ -107,6 +118,16 @@ try {
       assert.equal(await color(0).inputValue(), '#4d8794');
       assert.equal(await color(1).inputValue(), scratches);
       assert.equal(Number(await numbers.nth(1).inputValue()), 0.075);
+      assert.equal(posts, 0);
+      await page.getByText('Save', {exact: true}).click();
+      await page.locator('.mui-label input').waitFor();
+      assert.equal(await page.locator('.mui-label input').inputValue(), 'Saved');
+      const saved = JSON.parse(await readFile(join(storage, 'material.json'), 'utf8'));
+      assert.equal(Math.fround(saved.baseColor[0]), Math.fround(77 / 255));
+      assert.equal(Math.fround(saved.baseColor[1]), Math.fround(0.53));
+      // Tweakpane snaps to multiples of the Jai float32 step.
+      assert.equal(Math.fround(saved.scratchWidth), Math.fround(15 * Math.fround(0.005)));
+      assert.equal(posts, 1);
     }
 
     await page.locator('.mui-close').click();
@@ -122,8 +143,28 @@ try {
     assert.equal(await page.locator('.mui-panel').count(), 0);
     if (name === 'metals') assert.match(state.output.join(' '), /steel writes 2\/.*overlay passes 0/);
     assert.deepEqual(errors, []);
+    if (name === 'metals') {
+      await page.reload();
+      await colors.first().waitFor();
+      await advance();
+      assert.equal(await color(0).inputValue(), '#4d8794');
+      assert.equal(Number(await numbers.nth(1).inputValue()), 0.075);
+      assert.equal(posts, 1);
+      await edit(numbers.nth(0), 41);
+      await page.route(origin + '/material.json', route => route.fulfill({status: 503}));
+      await page.getByText('Save', {exact: true}).click();
+      await page.locator('.mui-label input').waitFor();
+      assert.equal(await page.locator('.mui-label input').inputValue(), 'Save failed');
+      await edit(numbers.nth(0), 42);
+      await page.locator('.mui-label').waitFor({state: 'detached'});
+      assert.equal(posts, 2);
+      assert.equal(JSON.parse(await readFile(join(storage, 'material.json'), 'utf8')).scratchScale, 30);
+      assert.equal(await page.evaluate(() => window.jacket.state), 'running');
+    }
     console.log(name, 'passed');
   }
 } finally {
   await browser.close();
+  server.close();
+  await rm(storage, {recursive: true, force: true});
 }

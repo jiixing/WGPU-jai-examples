@@ -36,8 +36,10 @@ slider :: (p: *Panel, text: string, value: *float64, low, high, step: float64, d
     return mui_slider(p.handle, text.data, text.count, value, low, high, step, digits) != 0;
 }
 
-#scope_file
+#scope_module
 jai_host_provides :: (name: *u8, count: u64) -> u32 #foreign;
+
+#scope_file
 mui_create :: () -> u32 #foreign;
 mui_release :: (id: u32) #foreign;
 mui_begin :: (id: u32, text: *u8, length: s64) -> u32 #foreign;

@@ -1,3 +1,6 @@
+Assets :: #import "Extensions/Assets";
+#load "post_json.jai";
+
 // Portable panels use Tweakpane on the web and the native renderer below.
 #if OS == .WASM {
     #load "panel_wasm.jai";

@@ -69,7 +69,9 @@ Metals_Frame_Result :: enum {
 metals_runtime_init :: (instance: WGPUInstance, device: WGPUDevice, root: *tgpu.Root,
                         canvas: *tgpu.Canvas_Context, runtime: *Metals_Runtime) -> bool {
     format := tgpu.contextFormat(canvas);
-    scene, scene_ok := create_metals_scene_checked(instance, device, root, format);
+    controls := default_metals_controls();
+    metals_load_settings(*controls);
+    scene, scene_ok := create_metals_scene_checked(instance, device, root, format, controls);
     if !scene_ok return false;
     runtime.scene = scene;
 

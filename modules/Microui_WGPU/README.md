@@ -39,6 +39,25 @@ Use `mui.reopen(*panel, title)` to show it again.
 [Metals](../../examples/metals/gui.jai) demonstrate native pointer handling,
 layout and integration of the native overlay with the scene draw.
 
+## Saving JSON
+
+Import `mui :: #import "Microui_WGPU";` and call `mui.post_json(path, json)`
+with a relative asset path and a serialized JSON string. The call needs no
+panel or renderer. It returns a boolean and leaves ownership of the string
+with the caller.
+
+```jai
+json := Json.to_json(settings, pretty = true);
+defer free(json);
+saved := mui.post_json("material.json", json);
+```
+
+Native builds create missing parent directories and write the bytes relative
+to the working directory. WASM builds use the shared browser host to POST to
+the same asset base as `Extensions/Assets.load_asset`. The call waits for
+the response and returns true on HTTP 2xx. See the
+[Metals persistence example](../../examples/metals/persistence.jai).
+
 ## Native renderer
 
 A shared WebGPU renderer for [Microui-Jai](../Microui-Jai) command lists,
